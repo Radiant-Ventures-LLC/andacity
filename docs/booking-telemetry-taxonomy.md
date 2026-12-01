@@ -1,6 +1,6 @@
 # Booking Telemetry Taxonomy
 
-Normalized stabilization telemetry for Hotels, Cars, Flights, Trips, and Bundles.
+Normalized stabilization telemetry for Flights and Trips.
 
 ## Transport
 
@@ -21,7 +21,7 @@ All booking events share:
 
 Common payload fields used by this pass:
 
-- `vertical`: `hotels` | `cars` | `flights` | `trips` | `bundles`
+- `vertical`: `flights` | `trips`
 - `surface`: high-level UI source such as `search_results`, `detail`, `compare_sheet`, `trip_builder`
 - `item_id`: saved item id or trip item id when practical
 - `item_position`: visible result position when emitted from result lists
@@ -34,11 +34,11 @@ Common payload fields used by this pass:
 
 ### `booking_search_result_opened`
 
-Emitted from hotel, car, and flight result cards.
+Emitted from flight result cards.
 
 - Purpose: measure search-to-detail or search-to-select click-through
 - Notable payload: `vertical`, `surface`, `item_id`, `item_position`, `target`
-- `target` is `detail` for hotels and cars, `select` for flights
+- `target` is `select`
 
 ### `booking_add_to_trip_started`
 
@@ -55,17 +55,9 @@ Emitted when add-to-trip succeeds or fails.
 - Notable payload: `vertical`, `surface`, `item_id`, `action`, `trip_id`, `outcome`, `error_message`
 - `action` is `add_existing_trip` or `create_trip_and_add`
 
-### `booking_bundle_decision`
-
-Emitted for bundle acceptance or rejection in the trip builder.
-
-- Purpose: measure bundle override acceptance, cancellation, and suggested-addition acceptance
-- Notable payload: `vertical`, `surface`, `trip_id`, `item_id`, `decision`, `reason`, `action_type`, `selection_mode`
-- `decision` is `accept` or `reject`
-
 ### `booking_filter_toggled`
 
-Emitted from shared result filters, sort changes, and the legacy hotel SERP filter handlers.
+Emitted from shared result filters and sort changes.
 
 - Purpose: measure filter usage without tying analytics to control internals
 - Notable payload: `vertical`, `surface`, `filter_group`, `filter_value`, `action`
@@ -153,7 +145,7 @@ Emitted when a tracked stage is left without progress.
 
 - Purpose: measure funnel drop-off and unfinished trip-edit flows
 - Notable payload: `vertical`, `surface`, `stage`, `trip_id`, `item_id`, `action_type`
-- Current tracked stages: `search_results`, `detail`, `trip_edit_preview`, `bundle_review`, `replacement_options`
+- Current tracked stages: `search_results`, `detail`, `trip_edit_preview`, `replacement_options`
 
 ### `booking_error`
 
@@ -171,9 +163,8 @@ Emitted for notable non-error trip-builder actions.
 
 ## Coverage Notes
 
-- Hotels, Cars, and Flights now emit normalized result-open, filter, refresh, shortlist, compare, and retry signals.
-- Hotel and car detail pages now expose `Add to trip`, which allows actual detail-to-add-to-trip measurement instead of an inferred proxy.
-- Trips and Bundles now emit bundle accept/reject, trip-edit preview/apply failures, retry usage, refresh usage, and preview abandonment.
+- Flights emit normalized result-open, filter, refresh, shortlist, compare, and retry signals.
+- Trips emit trip-edit preview/apply failures, retry usage, refresh usage, and preview abandonment.
 
 ## Audit Notes
 
@@ -185,6 +176,5 @@ Emitted for notable non-error trip-builder actions.
 ## Current Gaps
 
 - Flights still do not have a first-party detail page, so the measurable flight funnel is `search result -> select` rather than `search result -> detail -> add to trip`.
-- Bundle suggestion rejection is only captured when a user cancels a preview or abandons an open trip-edit surface. Passive non-action against suggestion cards is still a product-gap rather than a telemetry-only gap.
 - Search-result and detail abandonment are currently strongest for page unload/pagehide exits. Same-document route transitions are intentionally not overcounted as abandonment on those surfaces.
 - Events are log-backed and transport-agnostic in this pass. Production aggregation still requires downstream log ingestion or a provider adapter.

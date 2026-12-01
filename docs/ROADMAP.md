@@ -82,19 +82,22 @@ Flights:
 
 Reduce to flights only ([ADR 0003](adr/0003-flights-only-mvp.md)):
 
-- [ ] Remove hotel and car pages, navigation, home search tabs, sitemaps and social images.
-- [ ] Remove hotel and car search, provider adapters and inventory resolvers.
-- [ ] Remove trip bundling suggestions. They were the only multi-vertical feature, and their flight suggestions read the retired seed tables.
-- [ ] Narrow trips, checkout, booking, confirmation and itinerary to flight items.
-- [ ] Drop the hotel and car tables, columns and enum values (migration 0018).
-- [ ] Remove the hotel and car seed generators, validation scripts and package scripts.
-- [ ] Deploy the reduced app to dev and apply migration 0018 there.
+- [x] Remove hotel and car pages, navigation, home search tabs, sitemaps and social images.
+- [x] Remove hotel and car search, provider adapters and inventory resolvers.
+- [x] Remove trip bundling suggestions. They were the only multi-vertical feature, and their flight suggestions read the retired seed tables.
+- [x] Narrow trips, checkout, booking, confirmation and itinerary to flight items.
+- [x] Drop the hotel and car tables, columns and enum values, plus the hotel-guest and car-driver traveler roles and driver age (migration 0018). Tested on a copy of the dev database through `pnpm db:migrate`; it refuses to run if any booking history references a hotel or car.
+- [x] Remove the hotel and car seed generators, validation scripts and package scripts.
+- [ ] Deploy the reduced app to dev and apply migration 0018 there. `dev.env` must keep `ANDACITY_FLIGHT_PROVIDER=duffel`: the compose file no longer turns on `ANDACITY_ALLOW_SEED_INVENTORY`, so a seeded-flight dev would answer 503.
 
 Still open for flights:
 
 - [ ] Hide or explain "Continue to checkout" for trips whose flights can't be booked yet (Duffel booking arrives in Phase 2).
 - [ ] Show local time zones on trip item times (trip cards print bare times).
 - [ ] Investigate `redeploy.sh --migrate` once leaving the app on a stale image (seen 2026-11-14).
+- [ ] Fix trip rollback restore: `parseTripRollbackDraftInput` rejects any entry at position 0 or with a zero price, so restoring a draft appears to fail every time (found 2026-12-01; present before the flights-only change).
+- [ ] Decide on components left without importers by the reduction: the shared results shell (`src/components/results/*` except `ResultsFilterGroups`), the save/compare buttons and tray, `revalidateInventoryApi`, `BookableEntityPage`. Wire them into the flight pages or delete them.
+- [ ] Lint `src/lib` and `src/server`: `eslint.config.ts` ignores `**/lib` and `**/server`, so CI never lints them. Turning it on shows 5 existing errors (unused helpers, one regex escape).
 
 **Exit:** a search on dev returns real sandbox offers, adding one to a trip and revalidating it works (✅ met 2026-11-14), and the app serves nothing but flights.
 

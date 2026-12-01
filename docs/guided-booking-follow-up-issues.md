@@ -8,8 +8,7 @@ Severity:
 - High
 
 Evidence:
-- The bundle-override apply call took about `4.7s` during the baseline run.
-- The slow path was the hotel replacement apply request on the prepared bundle trip.
+- A trip edit apply call took about `4.7s` during the baseline run (2026-03-11, on a replacement apply request).
 - This was measured directly by the new guided QA harness, not inferred from static code.
 
 Why it matters:
@@ -29,12 +28,12 @@ Evidence:
 - Browse surfaces in the same run mostly stayed below that threshold, while trip reads repeatedly crossed it after edits.
 
 Why it matters:
-- Stabilization work is concentrated on trip intelligence, replacement, and bundle guidance.
-- If the trip surface is materially slower than Hotels, Cars, and Flights, QA friction remains high even when the flow is functionally correct.
+- Stabilization work is concentrated on trip intelligence and replacement.
+- If the trip surface is materially slower than flight search, QA friction remains high even when the flow is functionally correct.
 
 Follow-on:
 - Profile `GET /api/trips/:id` and the server-side trip-detail assembly path after mutations.
-- Trim repeated revalidation, bundling, and pricing work that can be cached or deferred.
+- Trim repeated revalidation and pricing work that can be cached or deferred.
 
 ## 3. Budget and last-minute trust still depends on coarse policy blurbs
 
@@ -50,4 +49,4 @@ Why it matters:
 - This undermines the two scenarios where the suite is most sensitive to trust regressions: budget-constrained and last-minute booking.
 
 Follow-on:
-- Prioritize exact fee, deposit, mileage, refund, and cancellation-deadline fields for hotel, car, and flight detail surfaces.
+- Prioritize exact fee, refund, and change-deadline fields for flight detail surfaces. Duffel offers carry change and refund rules with penalty amounts ([ADR 0003](adr/0003-flights-only-mvp.md)).

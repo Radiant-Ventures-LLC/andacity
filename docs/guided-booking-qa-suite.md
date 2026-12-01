@@ -1,6 +1,6 @@
 # Guided Booking QA Suite
 
-Repeatable post-reseed QA for practical booking flows across Hotels, Cars, Flights, Trips, and Bundles.
+Repeatable post-reseed QA for practical flight booking flows and the trips they are saved to. It runs against the seeded flight inventory (`ANDACITY_FLIGHT_PROVIDER=seed`).
 
 ## Run It
 
@@ -26,14 +26,11 @@ Notes:
 
 ## What It Produces
 
-The generated report includes six written QA scripts:
+The generated report includes three written QA scripts:
 
-- weekend leisure trip
-- business flight + hotel
+- business round trip
 - budget-constrained trip
 - last-minute booking
-- multi-item itinerary with replacements
-- smart bundle suggestion with manual override
 
 Each script includes:
 
@@ -51,11 +48,8 @@ Each script includes:
 
 The suite is intentionally scenario-driven instead of exhaustive:
 
-- Hotels: weekend, business, budget, last-minute, bundle override
-- Cars: weekend, multi-item replacement
-- Flights: business, budget, last-minute, multi-item replacement, bundle override
-- Trips: weekend, business, multi-item replacement, bundle override
-- Bundles: bundle suggestion with manual override
+- Flights: business round trip, budget, last-minute
+- Trips: business round trip (a prepared trip with the outbound and return)
 
 ## Workflow
 

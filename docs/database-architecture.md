@@ -1,4 +1,6 @@
-# Andacity PostgreSQL Architecture (Initial Layer)
+# Andacity PostgreSQL Architecture
+
+_Flights only since migration `0018` ([ADR 0003](adr/0003-flights-only-mvp.md)). The hotel and car tables, and the trip-item columns that pointed at them, were dropped._
 
 ## Stack Choice
 
@@ -23,7 +25,7 @@ Commands:
 Primary files:
 
 - `drizzle.config.ts`
-- `drizzle/0000_odd_domino.sql`
+- `drizzle/0000_odd_domino.sql` through `drizzle/0018_flights_only.sql` (hand-written since `0001`)
 - `drizzle/meta/*`
 
 ## Domain Tables
@@ -41,39 +43,9 @@ Key strategy:
 - airport `iata_code` unique
 - city popularity/featured rank fields for discovery ordering
 
-### Hotels
+### Flights (seeded)
 
-- `hotel_brands`
-- `hotels`
-- `hotel_images`
-- `hotel_amenities`
-- `hotel_amenity_links`
-- `hotel_offers`
-- `hotel_availability_snapshots`
-
-Design notes:
-
-- hotel base record carries summary/search fields (`stars`, `rating`, `from_nightly_cents`)
-- amenities are normalized via join table
-- room/offer rows are separate from property row
-- availability snapshot table supports date-window filtering without booking complexity
-
-### Cars
-
-- `car_providers`
-- `car_vehicle_classes`
-- `car_locations`
-- `car_inventory`
-- `car_inventory_images`
-- `car_offers`
-
-Design notes:
-
-- inventory row holds supplier/location/policy context
-- offer row holds rentable vehicle detail and price
-- location supports airport vs city pickup
-
-### Flights
+Synthetic flight inventory for tests and offline work. dev serves flights from Duffel instead, and production refuses seeded inventory ([ADR 0002](adr/0002-retire-synthetic-inventory.md)).
 
 - `airlines`
 - `flight_routes`
@@ -98,7 +70,7 @@ Design notes:
 
 - `trips` stores planning metadata (`name`, `status`, `notes`, `metadata`) with no booking/payment coupling
 - `trip_dates` holds overall trip date span with `auto` vs `manual` source for future planner controls
-- `trip_items` normalizes hotel / flight / car segments with strict FK references to inventory entities
+- `trip_items` holds flight items. `flight_itinerary_id` references a seeded itinerary and is null for supplier-sourced (Duffel) flights, whose full entity lives in `trip_item_inventory_snapshots`
 - item snapshots include lightweight render fields (title/subtitle/meta/image + price snapshot) without large blobs
 - explicit item ordering (`position`) supports itinerary segment reorder flows
 
@@ -108,8 +80,7 @@ Design notes:
 
 Current generators remain the source of truth:
 
-- `src/seed/generators/generate-hotels.js`
-- `src/seed/generators/generate-cars.js`
+- `src/seed/generators/generate-cities.js`
 - `src/seed/generators/generate-flights.js`
 
 ### New mapping layer
@@ -135,7 +106,6 @@ Modes:
 Examples:
 
 - `pnpm db:seed:plan`
-- `node scripts/seed/postgres-seed.mjs --mode files --vertical hotels --city paris`
 - `node scripts/seed/postgres-seed.mjs --mode apply --vertical flights --from denver --to tokyo --itinerary round-trip --depart 2026-06-12`
 
 ## Data Access Boundary
@@ -143,14 +113,9 @@ Examples:
 - DB client: `src/lib/db/client.server.ts`
 - Schema contract: `src/lib/db/schema.ts`
 - Repository boundary:
-  - `src/lib/repos/hotels-repo.server.ts`
-  - `src/lib/repos/car-rentals-repo.server.ts`
   - `src/lib/repos/flights-repo.server.ts`
   - `src/lib/repos/trips-repo.server.ts`
 - Query mapping boundary:
-  - `src/lib/queries/hotels-search.server.ts`
-  - `src/lib/queries/car-rentals-search.server.ts`
-  - `src/lib/queries/flights-search.server.ts`
   - `src/lib/queries/trips.server.ts`
 - Runtime read switch:
   - `src/lib/db/read-switch.server.ts`
@@ -161,26 +126,10 @@ This keeps DB access out of route/components and creates a clean adapter path fr
 
 Implemented now:
 
-- schema definitions for geography/hotels/cars/flights
+- schema definitions for geography, flights, trips, checkout, bookings, confirmations and itineraries
 - migration setup and first migration SQL
 - DB seed payload mapping and apply pipeline
 - DB client module and example repositories
-- DB-backed Hotels path end-to-end (seed -> DB -> repos -> routes):
-  - `/hotels`
-  - `/hotels/in`
-  - `/hotels/in/[citySlug]`
-  - `/hotels/[slug]`
-  - `/search/hotels/[query]/[pageNumber]`
-  - `/sitemaps/hotels/[page].xml`
-  - `/og/hotel/[slug].png`
-  - destination top stays now read from DB (`/destinations/[slug]`)
-- DB-backed Car Rentals path end-to-end (seed -> DB -> repos -> routes):
-  - `/car-rentals`
-  - `/car-rentals/in`
-  - `/car-rentals/in/[citySlug]`
-  - `/car-rentals/[slug]`
-  - `/search/car-rentals/[query]/[pageNumber]`
-  - search filters/sort/pagination are DB-backed via repository/query layer
 - DB-backed Flights path end-to-end (seed -> DB -> repos -> routes):
   - `/flights`
   - `/search/flights/from/[fromLocationSlug]/to/[toLocationSlug]/[itineraryTypeSlug]/[pageNumber]`

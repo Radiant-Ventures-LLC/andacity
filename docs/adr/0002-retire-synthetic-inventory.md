@@ -1,8 +1,8 @@
 # ADR 0002: Retire synthetic inventory as suppliers replace it
 
-- **Status:** Accepted 2026-11-14. Flights retired on dev the same day; hotels and cars follow their Duffel adapters.
+- **Status:** Accepted 2026-11-14. Flights retired on dev the same day. **Amended 2026-12-01 by [ADR 0003](0003-flights-only-mvp.md):** hotels and cars were deleted outright instead of waiting for a supplier. See [the amendment](#amendment-flights-only-2026-12-01).
 - **Date:** 2026-11-14
-- **Related:** [ADR 0001](0001-duffel-flight-inventory.md) (Duffel as supplier), [Roadmap](../ROADMAP.md) Phases 1 and 4.
+- **Related:** [ADR 0001](0001-duffel-flight-inventory.md) (Duffel as supplier), [ADR 0003](0003-flights-only-mvp.md) (flights-only MVP), [Roadmap](../ROADMAP.md) Phases 1 and 4.
 
 ## Context
 
@@ -73,3 +73,20 @@ The seeded provider adapters and the generator are kept:
 | Database size | 12 GB → 19 MB after `VACUUM FULL`. |
 | Guard | Dev serves normally with the flag set. The same image without it returned 503 on `/`, `/flights` and `/healthz`, and logged the blocked verticals (hotel, car). |
 | Smoke check | Duffel flight search JFK→LHR returns results. Trips 3 and 4 (Duffel flights) revalidate: `valid` and `price_only_changed`. Hotels page 200. |
+
+## Amendment: flights only (2026-12-01)
+
+[ADR 0003](0003-flights-only-mvp.md) made the MVP flights only. That changes the decisions above as follows. The text above is kept as the record of what was decided on 2026-11-14.
+
+| Decision | Then | Now |
+|---|---|---|
+| 1. What goes | Synthetic hotels and cars retired once their Duffel adapters were verified. | Hotel and car code, seed generators and tables are deleted. Migration `0018` drops the 13 tables, the trip-item columns that referenced them, and the `hotel` and `car` values of `trip_item_type`. Reference data and the synthetic flight tables are unchanged. |
+| 2. One vertical at a time | Each vertical waited for its supplier. | Nothing is waiting. Flights are the only vertical. |
+| 3. Seed code stays | Seeded adapters and generators kept for all three verticals. | Kept for flights only: tests, CI and offline work still run on the flight seed. |
+| 4. Production fails closed | 503 while *any* vertical was seeded, so production waited for hotels and cars. | The guard checks flights, the only vertical. Production serves once `ANDACITY_FLIGHT_PROVIDER=duffel` and a token are set. dev no longer needs `ANDACITY_ALLOW_SEED_INVENTORY`: its compose file defaults the flag to off, and it can be switched on from `dev.env` if dev is pointed back at the flight seed. |
+| 5. Seed skips supplier-served verticals | `--vertical all` skipped flights under Duffel and still seeded hotels and cars. | `--vertical` accepts `all` or `flights`. Under Duffel, a seed run writes reference data only. |
+| 6. Retiring a vertical | A manual procedure per vertical. | Done by migration `0018` for hotels and cars together. |
+
+Migration `0018` never deletes booking history. It stops if a booking, confirmation or itinerary row references a hotel or car, and it removes only saved, unbooked hotel and car trip items. It was tested on a copy of the dev database on 2026-12-01, both by hand and through `pnpm db:migrate`.
+
+**Correction to decision 5.** It says a `--reset` reseed under Duffel "leaves the flight tables alone". It doesn't: the reset still truncates `cities` and `airports` with `CASCADE`, and Postgres follows the foreign keys into the flight tables and into `trip_items`. On dev the flight tables are already empty, so the practical loss is saved trips, which is the "seed reset wipes trips" hazard listed in the consequences above. It still applies, and fixing it is a Phase 4 roadmap item.

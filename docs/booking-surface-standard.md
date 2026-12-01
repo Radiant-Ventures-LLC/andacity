@@ -1,6 +1,6 @@
 # Booking Surface Standard
 
-Implementation standard for Hotels, Cars, Flights, Trips, and bundle decision surfaces.
+Implementation standard for flight and trip surfaces.
 
 ## Purpose
 
@@ -62,25 +62,23 @@ Use shared primitives so adjacent booking flows feel like one product, while sti
 
 ## Current implementation anchors
 
-- Search cards: [HotelSearchCard.tsx](/home/alden/a/andacity/src/components/hotels/search/HotelSearchCard.tsx), [CarRentalSearchCard.tsx](/home/alden/a/andacity/src/components/car-rentals/CarRentalSearchCard.tsx), [FlightsSearchCard.tsx](/home/alden/a/andacity/src/components/flights/search/FlightsSearchCard.tsx)
+- Search cards: [FlightsSearchCard.tsx](/home/alden/a/andacity/src/components/flights/search/FlightsSearchCard.tsx)
 - Results shell and chrome: [ResultsShell.tsx](/home/alden/a/andacity/src/components/results/ResultsShell.tsx), [ResultsControlBar.tsx](/home/alden/a/andacity/src/components/results/ResultsControlBar.tsx), [ResultsFilters.tsx](/home/alden/a/andacity/src/components/results/ResultsFilters.tsx)
-- Result cards: [HotelCard.tsx](/home/alden/a/andacity/src/components/hotels/HotelCard.tsx), [CarRentalCard.tsx](/home/alden/a/andacity/src/components/car-rentals/CarRentalCard.tsx), [FlightCard.tsx](/home/alden/a/andacity/src/components/flights/FlightCard.tsx), [HotelResultCard.tsx](/home/alden/a/andacity/src/components/hotels/search/HotelResultCard.tsx), [CarRentalResultCard.tsx](/home/alden/a/andacity/src/components/car-rentals/search/CarRentalResultCard.tsx), [FlightResultCard.tsx](/home/alden/a/andacity/src/components/flights/search/FlightResultCard.tsx)
+- Result cards: [FlightResultCard.tsx](/home/alden/a/andacity/src/components/flights/results/FlightResultCard.tsx)
 - Empty/error handling: [ResultsEmpty.tsx](/home/alden/a/andacity/src/components/results/ResultsEmpty.tsx), [SearchEmptyState.tsx](/home/alden/a/andacity/src/components/search/SearchEmptyState.tsx), [AsyncStateNotice.tsx](/home/alden/a/andacity/src/components/async/AsyncStateNotice.tsx)
 
 ## Intentional exceptions
 
-- Flights may expose denser schedule/trust detail than hotels or cars when fare freshness, cabin, and service-date fidelity materially affect choice.
 - Trips use timeline and edit-preview surfaces instead of result-card scaffolds because sequencing and rollback are the primary tasks, not side-by-side shopping.
-- Compare sheets and bundle review can use full-screen or drawer layouts because they are decision workspaces rather than browse surfaces.
+- Compare sheets can use full-screen or drawer layouts because they are decision workspaces rather than browse surfaces.
 
 ## Audit result from this pass
 
-- Search-card framing, field styling, and validation treatment are now shared across hotels, cars, and flights.
+- Search-card framing, field styling, and validation treatment come from the shared search-card primitives.
 - Search empty states now resolve through the shared results empty-state primitive.
 - Legacy route filter panels now render through the shared results filter container.
-- Standalone car and flight search result cards now use the same scaffold and price/trust structure as the broader platform.
+- Flight search result cards use the shared scaffold and price/trust structure.
 
 ## Follow-on cleanup
 
-- Migrate any remaining one-off result summaries onto shared summary primitives when the older hotel SERP route is folded deeper into `ResultsShell`.
-- Continue preferring shared scaffold slots over bespoke card markup for future vertical additions.
+- Continue preferring shared scaffold slots over bespoke card markup.
