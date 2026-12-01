@@ -2,9 +2,7 @@ import { isBookableEntity } from '~/lib/booking/bookable-entity'
 import type { BookableEntity } from '~/types/bookable-entity'
 import type {
   TripItemAvailabilitySnapshot,
-  TripItemCarAvailabilitySnapshot,
   TripItemFlightAvailabilitySnapshot,
-  TripItemHotelAvailabilitySnapshot,
   TripItemInventorySnapshot,
   TripItemType,
 } from '~/types/trips/trip'
@@ -39,20 +37,6 @@ const toPositiveInteger = (value: unknown) => {
   return parsed != null && parsed > 0 ? parsed : null
 }
 
-const toIntList = (value: unknown) => {
-  if (!Array.isArray(value)) return []
-
-  return value
-    .map((entry) => toInteger(entry))
-    .filter((entry): entry is number => entry != null)
-}
-
-const toCarLocationType = (
-  value: unknown,
-): TripItemCarAvailabilitySnapshot['locationType'] => {
-  return value === 'airport' || value === 'city' ? value : null
-}
-
 const toFlightItineraryType = (
   value: unknown,
 ): TripItemFlightAvailabilitySnapshot['itineraryType'] => {
@@ -67,94 +51,6 @@ export const normalizeStoredBookableEntitySnapshot = (
   if (!isBookableEntity(value)) return null
   if (value.vertical !== itemType || value.inventoryId !== inventoryId) return null
   return value
-}
-
-export const buildHotelTripItemAvailabilitySnapshot = (input: {
-  hotelAvailabilitySnapshotId?: unknown
-  snapshotTimestamp?: unknown
-  checkInStart?: unknown
-  checkInEnd?: unknown
-  minNights?: unknown
-  maxNights?: unknown
-  blockedWeekdays?: unknown
-}): TripItemHotelAvailabilitySnapshot | null => {
-  const snapshotTimestamp = toIsoTimestamp(input.snapshotTimestamp)
-  const hotelAvailabilitySnapshotId = toPositiveInteger(input.hotelAvailabilitySnapshotId)
-  const checkInStart = toIsoDate(input.checkInStart)
-  const checkInEnd = toIsoDate(input.checkInEnd)
-  const minNights = toInteger(input.minNights)
-  const maxNights = toInteger(input.maxNights)
-  const blockedWeekdays = toIntList(input.blockedWeekdays)
-
-  if (
-    !snapshotTimestamp &&
-    hotelAvailabilitySnapshotId == null &&
-    !checkInStart &&
-    !checkInEnd &&
-    minNights == null &&
-    maxNights == null &&
-    !blockedWeekdays.length
-  ) {
-    return null
-  }
-
-  return {
-    itemType: 'hotel',
-    source: 'hotel_availability_snapshot',
-    snapshotTimestamp,
-    hotelAvailabilitySnapshotId,
-    checkInStart,
-    checkInEnd,
-    minNights,
-    maxNights,
-    blockedWeekdays,
-  }
-}
-
-export const buildCarTripItemAvailabilitySnapshot = (input: {
-  snapshotTimestamp?: unknown
-  availabilityStart?: unknown
-  availabilityEnd?: unknown
-  minDays?: unknown
-  maxDays?: unknown
-  blockedWeekdays?: unknown
-  locationType?: unknown
-  locationName?: unknown
-}): TripItemCarAvailabilitySnapshot | null => {
-  const snapshotTimestamp = toIsoTimestamp(input.snapshotTimestamp)
-  const availabilityStart = toIsoDate(input.availabilityStart)
-  const availabilityEnd = toIsoDate(input.availabilityEnd)
-  const minDays = toInteger(input.minDays)
-  const maxDays = toInteger(input.maxDays)
-  const blockedWeekdays = toIntList(input.blockedWeekdays)
-  const locationType = toCarLocationType(input.locationType)
-  const locationName = toNullableText(input.locationName)
-
-  if (
-    !snapshotTimestamp &&
-    !availabilityStart &&
-    !availabilityEnd &&
-    minDays == null &&
-    maxDays == null &&
-    !blockedWeekdays.length &&
-    !locationType &&
-    !locationName
-  ) {
-    return null
-  }
-
-  return {
-    itemType: 'car',
-    source: 'car_inventory',
-    snapshotTimestamp,
-    availabilityStart,
-    availabilityEnd,
-    minDays,
-    maxDays,
-    blockedWeekdays,
-    locationType,
-    locationName,
-  }
 }
 
 export const buildFlightTripItemAvailabilitySnapshot = (input: {
@@ -199,32 +95,9 @@ export const normalizeStoredTripItemAvailabilitySnapshot = (
   itemType: TripItemType,
   value: unknown,
 ): TripItemAvailabilitySnapshot | null => {
+  if (itemType !== 'flight') return null
+
   const snapshot = isRecord(value) ? value : {}
-
-  if (itemType === 'hotel') {
-    return buildHotelTripItemAvailabilitySnapshot({
-      hotelAvailabilitySnapshotId: snapshot.hotelAvailabilitySnapshotId,
-      snapshotTimestamp: snapshot.snapshotTimestamp,
-      checkInStart: snapshot.checkInStart,
-      checkInEnd: snapshot.checkInEnd,
-      minNights: snapshot.minNights,
-      maxNights: snapshot.maxNights,
-      blockedWeekdays: snapshot.blockedWeekdays,
-    })
-  }
-
-  if (itemType === 'car') {
-    return buildCarTripItemAvailabilitySnapshot({
-      snapshotTimestamp: snapshot.snapshotTimestamp,
-      availabilityStart: snapshot.availabilityStart,
-      availabilityEnd: snapshot.availabilityEnd,
-      minDays: snapshot.minDays,
-      maxDays: snapshot.maxDays,
-      blockedWeekdays: snapshot.blockedWeekdays,
-      locationType: snapshot.locationType,
-      locationName: snapshot.locationName,
-    })
-  }
 
   return buildFlightTripItemAvailabilitySnapshot({
     snapshotTimestamp: snapshot.snapshotTimestamp,
@@ -241,13 +114,11 @@ export const buildTripItemInventorySnapshotModel = (input: {
   itemType: TripItemType
   inventoryId: string
   providerInventoryId?: unknown
-  hotelAvailabilitySnapshotId?: unknown
   bookableEntity?: unknown
   availabilitySnapshot?: unknown
 }): TripItemInventorySnapshot | null => {
   const id = toPositiveInteger(input.id)
   const providerInventoryId = toPositiveInteger(input.providerInventoryId)
-  const hotelAvailabilitySnapshotId = toPositiveInteger(input.hotelAvailabilitySnapshotId)
   const bookableEntity = normalizeStoredBookableEntitySnapshot(
     input.bookableEntity,
     input.itemType,
@@ -258,20 +129,13 @@ export const buildTripItemInventorySnapshotModel = (input: {
     input.availabilitySnapshot,
   )
 
-  if (
-    id == null &&
-    providerInventoryId == null &&
-    hotelAvailabilitySnapshotId == null &&
-    !bookableEntity &&
-    !availability
-  ) {
+  if (id == null && providerInventoryId == null && !bookableEntity && !availability) {
     return null
   }
 
   return {
     id,
     providerInventoryId,
-    hotelAvailabilitySnapshotId,
     bookableEntity,
     availability,
   }

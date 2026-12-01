@@ -12,7 +12,6 @@ import {
   toNullableDate,
   toNullableEmail,
   toNullablePhone,
-  toNullablePositiveInteger,
   toNullableText,
 } from "~/fns/travelers/shared";
 import { getCheckoutTravelers } from "~/fns/travelers/getCheckoutTravelers";
@@ -35,7 +34,6 @@ export type UpsertCheckoutTravelerProfileInput = {
   issuingCountry?: string | null;
   knownTravelerNumber?: string | null;
   redressNumber?: string | null;
-  driverAge?: number | string | null;
   now?: Date | string | null;
 };
 
@@ -75,7 +73,6 @@ export const upsertCheckoutTravelerProfile = async (
     issuingCountry: toNullableText(input.issuingCountry),
     knownTravelerNumber: toNullableText(input.knownTravelerNumber),
     redressNumber: toNullableText(input.redressNumber),
-    driverAge: toNullablePositiveInteger(input.driverAge),
     updatedAt: new Date(now),
   };
 

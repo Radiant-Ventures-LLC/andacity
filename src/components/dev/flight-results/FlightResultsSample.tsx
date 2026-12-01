@@ -31,7 +31,6 @@ import {
   SAMPLE_FILTER_GROUPS,
   SAMPLE_RESULT_CARDS,
   SAMPLE_FARE_TIERS,
-  SAMPLE_TRIP_HANDOFF,
   type SampleResultCard,
 } from "~/components/dev/flight-results/flightResultsSampleData";
 
@@ -589,50 +588,6 @@ const StateConcepts = component$(() => (
 ));
 
 /* ------------------------------------------------------------------ */
-/* Whole-trip handoff                                                 */
-/* ------------------------------------------------------------------ */
-
-const WholeTripHandoff = component$(() => (
-  <section
-    class="mx-auto max-w-6xl px-4 py-9"
-    style="border-top:1px solid var(--ui-divider)"
-  >
-    <h2 class="text-xl font-bold" style={`color:var(--ui-text);font-family:${HEADING_FONT}`}>
-      Picked a flight? Build the rest of {s.destinationCity}.
-    </h2>
-    <p class="mt-1 max-w-[60ch] text-sm" style="color:var(--ui-text-muted)">
-      Keep the whole trip in one place — add a stay, a car, and a plan.
-    </p>
-
-    <div class="mt-5 grid gap-4 sm:grid-cols-3">
-      {SAMPLE_TRIP_HANDOFF.map((item) => (
-        <div
-          key={item.title}
-          class="flex flex-col p-4"
-          style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow-card)"
-        >
-          <div
-            class="mb-3 h-20 w-full overflow-hidden"
-            style="background-image:var(--ui-hero);border-radius:var(--ui-radius-sm)"
-            role="img"
-            aria-hidden="true"
-          />
-          <h3 class="text-sm font-bold" style={`color:var(--ui-text);font-family:${HEADING_FONT}`}>
-            {item.title}
-          </h3>
-          <p class="mt-1.5 flex-1 text-[13px]" style="color:var(--ui-text-muted)">
-            {item.body}
-          </p>
-          <div class="mt-3">
-            <Button variant="secondary" size="sm" label={item.cta} href={item.href} ariaLabel={item.cta} />
-          </div>
-        </div>
-      ))}
-    </div>
-  </section>
-));
-
-/* ------------------------------------------------------------------ */
 /* Mobile sticky CTA                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -679,7 +634,6 @@ export const FlightResultsSample = component$(() => (
     </section>
 
     <StateConcepts />
-    <WholeTripHandoff />
 
     {/* Spacer for mobile sticky CTA */}
     <div class="h-20 lg:hidden" />

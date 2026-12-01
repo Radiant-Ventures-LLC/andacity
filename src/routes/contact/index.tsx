@@ -16,7 +16,7 @@ const TOPICS = [
   {
     title: 'Booking and provider questions',
     description:
-      'Questions about a booking you made through a third-party provider linked from Andacity. Note that Andacity is not the booking provider — for changes, cancellations, or refunds, contact the airline, hotel, or car rental company directly.',
+      'Questions about a booking you made through a third-party provider linked from Andacity. Note that Andacity is not the booking provider — for changes, cancellations, or refunds, contact the airline directly.',
   },
   {
     title: 'Site feedback',

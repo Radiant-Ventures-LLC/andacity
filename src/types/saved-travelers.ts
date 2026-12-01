@@ -42,7 +42,6 @@ export type SavedTravelerProfile = {
   issuingCountry: string | null;
   knownTravelerNumber: string | null;
   redressNumber: string | null;
-  driverAge: number | null;
   label: string | null;
   isDefault: boolean;
   createdAt: string;
@@ -99,7 +98,6 @@ export type CreateSavedTravelerProfileInput = {
   issuingCountry?: string | null;
   knownTravelerNumber?: string | null;
   redressNumber?: string | null;
-  driverAge?: number | string | null;
   label?: string | null;
   isDefault?: boolean | null;
   now?: Date | string | null;

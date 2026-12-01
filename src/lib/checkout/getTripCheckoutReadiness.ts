@@ -20,11 +20,7 @@ const hasSnapshotPricing = (item: TripItem) => {
 };
 
 const hasSupportedShape = (item: TripItem) => {
-  if (
-    item.itemType !== "flight" &&
-    item.itemType !== "hotel" &&
-    item.itemType !== "car"
-  ) {
+  if (item.itemType !== "flight") {
     return false;
   }
 
@@ -48,27 +44,8 @@ const hasSupportedShape = (item: TripItem) => {
 const hasCanonicalInventoryReference = (item: TripItem) => {
   if (!String(item.inventoryId || "").trim()) return false;
 
-  if (item.itemType === "flight") {
-    return Boolean(
-      item.flightItineraryId ||
-        item.inventorySnapshot?.providerInventoryId ||
-        item.bookableEntity ||
-        item.inventorySnapshot?.bookableEntity,
-    );
-  }
-
-  if (item.itemType === "hotel") {
-    return Boolean(
-      item.hotelId ||
-        item.inventorySnapshot?.hotelAvailabilitySnapshotId ||
-        item.inventorySnapshot?.providerInventoryId ||
-        item.bookableEntity ||
-        item.inventorySnapshot?.bookableEntity,
-    );
-  }
-
   return Boolean(
-    item.carInventoryId ||
+    item.flightItineraryId ||
       item.inventorySnapshot?.providerInventoryId ||
       item.bookableEntity ||
       item.inventorySnapshot?.bookableEntity,

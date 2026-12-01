@@ -7,12 +7,7 @@ import type {
   CheckoutItemSnapshot,
   CheckoutPricingSnapshot,
 } from '~/types/checkout'
-import type {
-  BookableEntity,
-  CarBookableEntity,
-  FlightBookableEntity,
-  HotelBookableEntity,
-} from '~/types/bookable-entity'
+import type { BookableEntity } from '~/types/bookable-entity'
 
 const toNullableText = (value: unknown) => {
   const text = String(value ?? '').trim()
@@ -61,26 +56,6 @@ const normalizePricingSnapshot = (
 const buildPricingSnapshotFromEntity = (
   entity: BookableEntity,
 ): CheckoutPricingSnapshot => {
-  if (entity.vertical === 'hotel') {
-    return {
-      currencyCode: entity.price.currency,
-      baseAmountCents: entity.payload.priceSummary?.totalBaseCents ?? null,
-      taxesAmountCents: entity.payload.priceSummary?.taxesCents ?? null,
-      feesAmountCents: entity.payload.priceSummary?.mandatoryFeesCents ?? null,
-      totalAmountCents: entity.price.amountCents,
-    }
-  }
-
-  if (entity.vertical === 'car') {
-    return {
-      currencyCode: entity.price.currency,
-      baseAmountCents: entity.payload.priceSummary?.totalBaseCents ?? null,
-      taxesAmountCents: entity.payload.priceSummary?.taxesCents ?? null,
-      feesAmountCents: entity.payload.priceSummary?.mandatoryFeesCents ?? null,
-      totalAmountCents: entity.price.amountCents,
-    }
-  }
-
   return {
     currencyCode: entity.price.currency,
     baseAmountCents: null,
@@ -96,7 +71,6 @@ const buildInventoryReferenceFromEntity = (
   return {
     inventoryId: entity.inventoryId,
     providerInventoryId: toPositiveInteger(entity.payload.providerInventoryId),
-    hotelAvailabilitySnapshotId: null,
     availability: null,
     bookableEntity: entity,
     providerMetadata: buildBookingSessionProviderMetadata(entity),
@@ -148,70 +122,25 @@ const verticalIdentityMatches = (
   if (!snapshotParsed || !currentParsed) return false
   if (snapshotParsed.vertical !== currentParsed.vertical) return false
 
-  if (snapshotParsed.vertical === 'flight' && currentParsed.vertical === 'flight') {
-    const snapshotEntity =
-      snapshot.inventory.bookableEntity?.vertical === 'flight'
-        ? (snapshot.inventory.bookableEntity as FlightBookableEntity)
-        : null
-    const currentEntity = current as FlightBookableEntity
-
-    return (
-      snapshotParsed.carrier === currentParsed.carrier &&
-      snapshotParsed.flightNumber === currentParsed.flightNumber &&
-      snapshotParsed.origin === currentParsed.origin &&
-      snapshotParsed.destination === currentParsed.destination &&
-      snapshotParsed.departDate === currentParsed.departDate &&
-      compareOptionalText(snapshotEntity?.payload.fareCode, currentEntity.payload.fareCode) &&
-      compareOptionalText(snapshotEntity?.payload.cabinClass, currentEntity.payload.cabinClass) &&
-      compareOptionalText(
-        snapshotEntity?.payload.departureAt,
-        currentEntity.payload.departureAt,
-      ) &&
-      compareOptionalText(snapshotEntity?.payload.arrivalAt, currentEntity.payload.arrivalAt)
-    )
-  }
-
-  if (snapshotParsed.vertical === 'hotel' && currentParsed.vertical === 'hotel') {
-    const snapshotEntity =
-      snapshot.inventory.bookableEntity?.vertical === 'hotel'
-        ? (snapshot.inventory.bookableEntity as HotelBookableEntity)
-        : null
-    const currentEntity = current as HotelBookableEntity
-
-    return (
-      snapshotParsed.provider === currentParsed.provider &&
-      snapshotParsed.hotelId === currentParsed.hotelId &&
-      snapshotParsed.providerOfferId === currentParsed.providerOfferId &&
-      snapshotParsed.ratePlanId === currentParsed.ratePlanId &&
-      snapshotParsed.boardType === currentParsed.boardType &&
-      snapshotParsed.cancellationPolicy === currentParsed.cancellationPolicy &&
-      snapshotParsed.roomType === currentParsed.roomType &&
-      snapshotParsed.occupancy === currentParsed.occupancy &&
-      snapshotParsed.checkInDate === currentParsed.checkInDate &&
-      snapshotParsed.checkOutDate === currentParsed.checkOutDate &&
-      compareOptionalText(
-        snapshotEntity?.bookingContext.hotelId,
-        currentEntity.bookingContext.hotelId,
-      )
-    )
-  }
-
-  if (snapshotParsed.vertical !== 'car' || currentParsed.vertical !== 'car') {
-    return false
-  }
-
   const snapshotEntity =
-    snapshot.inventory.bookableEntity?.vertical === 'car'
-      ? (snapshot.inventory.bookableEntity as CarBookableEntity)
+    snapshot.inventory.bookableEntity?.vertical === 'flight'
+      ? snapshot.inventory.bookableEntity
       : null
-  const currentEntity = current as CarBookableEntity
+  const currentEntity = current
 
   return (
-    snapshotParsed.providerLocationId === currentParsed.providerLocationId &&
-    snapshotParsed.vehicleClass === currentParsed.vehicleClass &&
-    snapshotParsed.pickupDateTime === currentParsed.pickupDateTime &&
-    snapshotParsed.dropoffDateTime === currentParsed.dropoffDateTime &&
-    compareOptionalText(snapshotEntity?.payload.ratePlanCode, currentEntity.payload.ratePlanCode)
+    snapshotParsed.carrier === currentParsed.carrier &&
+    snapshotParsed.flightNumber === currentParsed.flightNumber &&
+    snapshotParsed.origin === currentParsed.origin &&
+    snapshotParsed.destination === currentParsed.destination &&
+    snapshotParsed.departDate === currentParsed.departDate &&
+    compareOptionalText(snapshotEntity?.payload.fareCode, currentEntity.payload.fareCode) &&
+    compareOptionalText(snapshotEntity?.payload.cabinClass, currentEntity.payload.cabinClass) &&
+    compareOptionalText(
+      snapshotEntity?.payload.departureAt,
+      currentEntity.payload.departureAt,
+    ) &&
+    compareOptionalText(snapshotEntity?.payload.arrivalAt, currentEntity.payload.arrivalAt)
   )
 }
 

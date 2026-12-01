@@ -104,13 +104,6 @@ const addDays = (value, days) => {
   return date.toISOString().slice(0, 10);
 };
 
-const differenceInDays = (start, end) => {
-  const a = Date.parse(`${start}T00:00:00Z`);
-  const b = Date.parse(`${end}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
-  return Math.max(0, Math.round((b - a) / 86400000));
-};
-
 const nextWeekday = (fromDate, weekday) => {
   const date = new Date(`${fromDate}T00:00:00Z`);
   const current = date.getUTCDay();
@@ -128,15 +121,6 @@ const minutesToClock = (value) => {
   return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 };
 
-const normalizeToken = (value, fallback) => {
-  const text = String(value || "")
-    .trim()
-    .replace(/[^A-Za-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  return text ? text.toLowerCase() : fallback;
-};
-
 const normalizeCarrierToken = (value, fallback) => {
   const text = String(value || "")
     .trim()
@@ -145,8 +129,6 @@ const normalizeCarrierToken = (value, fallback) => {
 
   return text || fallback;
 };
-
-const toCanonicalCarDateTime = (value) => `${String(value || "").trim()}T10-00`;
 
 const titleCase = (value) =>
   String(value || "")
@@ -202,32 +184,6 @@ const toFlightResultsPath = (
   const pathValue = `/search/flights/from/${encodeURIComponent(originSlug)}/to/${encodeURIComponent(
     destinationSlug,
   )}/${itineraryType}/1`;
-  return qs ? `${pathValue}?${qs}` : pathValue;
-};
-
-const toHotelSearchPath = (citySlug, checkIn, checkOut, extra = {}) => {
-  const sp = new URLSearchParams();
-  if (checkIn) sp.set("checkIn", checkIn);
-  if (checkOut) sp.set("checkOut", checkOut);
-  for (const [key, value] of Object.entries(extra)) {
-    if (value == null || value === "") continue;
-    sp.set(key, String(value));
-  }
-  const qs = sp.toString();
-  const pathValue = `/search/hotels/${encodeURIComponent(citySlug)}/1`;
-  return qs ? `${pathValue}?${qs}` : pathValue;
-};
-
-const toCarSearchPath = (citySlug, pickupDate, dropoffDate, extra = {}) => {
-  const sp = new URLSearchParams();
-  if (pickupDate) sp.set("pickupDate", pickupDate);
-  if (dropoffDate) sp.set("dropoffDate", dropoffDate);
-  for (const [key, value] of Object.entries(extra)) {
-    if (value == null || value === "") continue;
-    sp.set(key, String(value));
-  }
-  const qs = sp.toString();
-  const pathValue = `/search/car-rentals/${encodeURIComponent(citySlug)}/1`;
   return qs ? `${pathValue}?${qs}` : pathValue;
 };
 
@@ -321,152 +277,6 @@ const queryRows = async (client, text, params = []) => {
 const getCurrentDate = async (client) => {
   const row = await queryOne(client, "select current_date::text as today");
   return row?.today || formatDate(new Date().toISOString().slice(0, 10));
-};
-
-const findCityFixture = async (
-  client,
-  table,
-  citySlugs,
-  checkIn,
-  checkOut,
-  requireCars,
-) => {
-  const stayLength = differenceInDays(checkIn, checkOut);
-  const params = [citySlugs, checkIn, stayLength, checkOut];
-  const extra = requireCars
-    ? `
-      and exists (
-        select 1
-        from ${table("car_inventory")} ci
-        where ci.city_id = c.id
-          and ci.availability_start <= $2::date
-          and ci.availability_end >= $4::date
-          and $3::int between ci.min_days and ci.max_days
-      )
-    `
-    : "";
-
-  return queryOne(
-    client,
-    `
-      select c.id, c.slug, c.name
-      from ${table("cities")} c
-      where c.slug = any($1::text[])
-        and exists (
-          select 1
-          from ${table("hotels")} h
-          inner join ${table("hotel_availability_snapshots")} has on has.hotel_id = h.id
-          where h.city_id = c.id
-            and has.check_in_start <= $2::date
-            and has.check_in_end >= $2::date
-            and $3::int between has.min_nights and has.max_nights
-        )
-        ${extra}
-      order by array_position($1::text[], c.slug)
-      limit 1
-    `,
-    params,
-  );
-};
-
-const findHotelOptions = async (
-  client,
-  table,
-  citySlug,
-  checkIn,
-  checkOut,
-  limit = 5,
-) => {
-  const nights = differenceInDays(checkIn, checkOut);
-  return queryRows(
-    client,
-    `
-      select
-        h.id,
-        h.slug,
-        h.name,
-        h.neighborhood,
-        c.name as "cityName",
-        c.slug as "citySlug",
-        h.from_nightly_cents as "priceCents",
-        h.currency_code as "currencyCode",
-        h.rating,
-        h.review_count as "reviewCount",
-        h.free_cancellation as "freeCancellation",
-        h.pay_later as "payLater",
-        offer.name as "roomType",
-        offer.sleeps as "roomSleeps"
-      from ${table("hotels")} h
-      inner join ${table("cities")} c on c.id = h.city_id
-      inner join ${table("hotel_availability_snapshots")} has on has.hotel_id = h.id
-      left join lateral (
-        select
-          ho.name,
-          ho.sleeps
-        from ${table("hotel_offers")} ho
-        where ho.hotel_id = h.id
-        order by ho.price_nightly_cents asc, ho.id asc
-        limit 1
-      ) offer on true
-      where c.slug = $1
-        and has.check_in_start <= $2::date
-        and has.check_in_end >= $2::date
-        and $3::int between has.min_nights and has.max_nights
-      order by h.from_nightly_cents asc, h.rating desc, h.id asc
-      limit $4
-    `,
-    [citySlug, checkIn, nights, limit],
-  );
-};
-
-const findCarOptions = async (
-  client,
-  table,
-  citySlug,
-  pickupDate,
-  dropoffDate,
-  limit = 6,
-) => {
-  const rentalDays = differenceInDays(pickupDate, dropoffDate);
-  return queryRows(
-    client,
-    `
-      select
-        ci.id,
-        ci.slug,
-        cp.name as "providerName",
-        c.name as "cityName",
-        c.slug as "citySlug",
-        cl.location_type as "locationType",
-        cl.name as "locationName",
-        ci.location_id as "locationId",
-        ci.from_daily_cents as "priceCents",
-        ci.currency_code as "currencyCode",
-        ci.score,
-        ci.free_cancellation as "freeCancellation",
-        ci.pay_at_counter as "payAtCounter",
-        offer."vehicleClassKey" as "vehicleClassKey"
-      from ${table("car_inventory")} ci
-      inner join ${table("car_providers")} cp on cp.id = ci.provider_id
-      inner join ${table("cities")} c on c.id = ci.city_id
-      inner join ${table("car_locations")} cl on cl.id = ci.location_id
-      left join lateral (
-        select cvc.key as "vehicleClassKey"
-        from ${table("car_offers")} co
-        inner join ${table("car_vehicle_classes")} cvc on cvc.id = co.vehicle_class_id
-        where co.inventory_id = ci.id
-        order by co.price_daily_cents asc, co.id asc
-        limit 1
-      ) offer on true
-      where c.slug = $1
-        and ci.availability_start <= $2::date
-        and ci.availability_end >= $3::date
-        and $4::int between ci.min_days and ci.max_days
-      order by ci.from_daily_cents asc, ci.score desc nulls last, ci.id asc
-      limit $5
-    `,
-    [citySlug, pickupDate, dropoffDate, rentalDays, limit],
-  );
 };
 
 const findFlightCandidate = async (
@@ -634,60 +444,6 @@ const buildFlightFingerprint = (html, replacements) =>
     .update(normalizeFlightHtml(html, replacements))
     .digest("hex");
 
-const getDistinctAlternative = (options, currentId) =>
-  options.find(
-    (entry) => Number(entry.inventoryId || entry.id) !== Number(currentId),
-  ) || null;
-
-const buildHotelCandidatePayload = (hotel, checkIn, checkOut, metadata) => ({
-  itemType: "hotel",
-  inventoryId: [
-    "hotel",
-    normalizeToken(hotel.id, "hotel"),
-    checkIn,
-    checkOut,
-    normalizeToken(hotel.roomType, "standard"),
-    String(Math.max(1, Math.min(2, Number(hotel.roomSleeps || 2)))),
-  ].join(":"),
-  providerInventoryId: Number(hotel.id),
-  startDate: checkIn,
-  endDate: checkOut,
-  priceCents: Number(hotel.priceCents),
-  currencyCode: hotel.currencyCode,
-  title: hotel.name,
-  subtitle: `${hotel.neighborhood} · ${hotel.cityName}`,
-  meta: [
-    `${Number(hotel.rating || 0).toFixed(1)} rating`,
-    hotel.freeCancellation ? "Free cancellation" : "Cancellation varies",
-    hotel.payLater ? "Pay later" : "Prepay",
-  ],
-  metadata,
-});
-
-const buildCarCandidatePayload = (car, pickupDate, dropoffDate, metadata) => ({
-  itemType: "car",
-  inventoryId: [
-    "car",
-    normalizeToken(car.locationId, "car-location"),
-    toCanonicalCarDateTime(pickupDate),
-    toCanonicalCarDateTime(dropoffDate),
-    normalizeToken(car.vehicleClassKey, "standard"),
-  ].join(":"),
-  providerInventoryId: Number(car.id),
-  startDate: pickupDate,
-  endDate: dropoffDate,
-  priceCents: Number(car.priceCents),
-  currencyCode: car.currencyCode,
-  title: car.providerName,
-  subtitle: `${car.locationName} · ${car.cityName}`,
-  meta: [
-    titleCase(car.locationType),
-    car.freeCancellation ? "Free cancellation" : "Cancellation varies",
-    car.payAtCounter ? "Pay at counter" : "Prepay",
-  ],
-  metadata,
-});
-
 const buildFlightCandidatePayload = (flight, metadata) => ({
   itemType: "flight",
   inventoryId: [
@@ -830,160 +586,6 @@ const patchTrip = async (http, tripId, payload) =>
     body: JSON.stringify(payload),
   });
 
-const getTrip = async (http, tripId) => http.fetchJson(`/api/trips/${tripId}`);
-
-const getReplacementOptions = async (http, tripId, itemId) =>
-  http.fetchJson(`/api/trips/${tripId}/items/${itemId}/replace-options`);
-
-const previewReplace = async (http, tripId, itemId, candidate) =>
-  http.fetchJson(`/api/trips/${tripId}/items/${itemId}/preview`, {
-    method: "POST",
-    body: JSON.stringify({
-      actionType: "replace",
-      candidate,
-    }),
-  });
-
-const applyReplace = async (http, tripId, itemId, candidate) =>
-  http.fetchJson(`/api/trips/${tripId}/items/${itemId}/apply`, {
-    method: "POST",
-    body: JSON.stringify({
-      actionType: "replace",
-      candidate,
-    }),
-  });
-
-const buildWeekendScenario = async (client, table, http, currentDate) => {
-  const checkIn = nextWeekday(currentDate, 5);
-  const checkOut = addDays(checkIn, 2);
-  const city = await findCityFixture(
-    client,
-    table,
-    ["las-vegas", "orlando", "miami", "san-diego", "new-orleans"],
-    checkIn,
-    checkOut,
-    true,
-  );
-  if (!city)
-    throw new Error(
-      "Unable to resolve a weekend leisure city with hotel and car inventory.",
-    );
-
-  const hotels = await findHotelOptions(
-    client,
-    table,
-    city.slug,
-    checkIn,
-    checkOut,
-  );
-  const cars = await findCarOptions(
-    client,
-    table,
-    city.slug,
-    checkIn,
-    checkOut,
-  );
-  const hotel = hotels[0];
-  const car = cars[0];
-  const tripName = `${QA_TRIP_PREFIX} Weekend Leisure`;
-  const prepared = await ensureTrip(client, table, http, tripName, {
-    qaSuite: "guided-booking",
-    scenario: "weekend-leisure",
-  });
-
-  const operations = [];
-  if (prepared.tripId) {
-    operations.push(
-      await addItemToTrip(
-        http,
-        prepared.tripId,
-        buildHotelCandidatePayload(hotel, checkIn, checkOut, {
-          qaSuite: "guided-booking",
-          scenario: "weekend-leisure",
-        }),
-      ),
-    );
-    operations.push(
-      await addItemToTrip(
-        http,
-        prepared.tripId,
-        buildCarCandidatePayload(car, checkIn, checkOut, {
-          qaSuite: "guided-booking",
-          scenario: "weekend-leisure",
-        }),
-      ),
-    );
-  }
-
-  const trip = prepared.tripId ? await getTrip(http, prepared.tripId) : null;
-  const urls = {
-    hotelSearch: toHotelSearchPath(city.slug, checkIn, checkOut),
-    hotelDetail: `/hotels/${encodeURIComponent(hotel.slug)}`,
-    carSearch: toCarSearchPath(city.slug, checkIn, checkOut),
-    carDetail: `/car-rentals/${encodeURIComponent(car.slug)}?pickupDate=${checkIn}&dropoffDate=${checkOut}`,
-    trip: prepared.tripId ? `/trips?trip=${prepared.tripId}` : "",
-  };
-
-  const pageChecks = [
-    await http.fetchText(urls.hotelSearch),
-    await http.fetchText(urls.hotelDetail),
-    await http.fetchText(urls.carSearch),
-    await http.fetchText(urls.carDetail),
-    ...(prepared.tripId ? [await http.fetchText(urls.trip)] : []),
-  ];
-
-  return {
-    key: "weekend-leisure-trip",
-    title: "Weekend leisure trip",
-    coverage: ["Hotels", "Cars", "Trips"],
-    fixture: {
-      city: city.name,
-      citySlug: city.slug,
-      checkIn,
-      checkOut,
-      hotel: {
-        id: hotel.id,
-        name: hotel.name,
-        price: formatMoney(hotel.priceCents, hotel.currencyCode),
-      },
-      car: {
-        id: car.id,
-        name: `${car.providerName} at ${car.locationName}`,
-        price: formatMoney(car.priceCents, car.currencyCode),
-      },
-      tripId: prepared.tripId,
-    },
-    urls,
-    flowSteps: [
-      `Open ${urls.hotelSearch} and confirm the weekend dates survive search and pagination.`,
-      `Inspect ${urls.hotelDetail} for cancellation, pay-later, and fee clarity before committing.`,
-      `Open ${urls.carSearch} and compare airport versus city pickup options for the same stay window.`,
-      `Open ${urls.trip} and confirm the prepared trip keeps hotel and car dates aligned without gaps.`,
-    ],
-    expectedOutcomes: [
-      "Hotel and car search pages return live results for the same weekend window.",
-      "The prepared trip shows two items, coherent dates, and a stable total snapshot.",
-      "Airport-versus-city pickup tradeoffs are visible without losing date context.",
-    ],
-    prompts: {
-      trustFailures:
-        "Note any unclear fees, cancellation timing, or missing airport-vs-city context before a decision feels safe.",
-      rankingWeirdness:
-        "Check whether obviously stronger value options are buried below weaker weekend picks.",
-      brokenStates:
-        "Look for empty trays, stale totals, or trip-date drift after opening the prepared trip.",
-      frictionPoints:
-        "Capture any extra clicks needed to compare hotel and car options for the same dates.",
-      performance:
-        "Record whether the weekend search pages feel materially slower than home or trip pages.",
-    },
-    automated: {
-      pageChecks,
-      apiChecks: operations.concat(trip ? [trip] : []),
-    },
-  };
-};
-
 const buildBusinessScenario = async (client, table, http, currentDate) => {
   const depart = nextWeekday(currentDate, 1);
   const ret = addDays(depart, 2);
@@ -997,18 +599,10 @@ const buildBusinessScenario = async (client, table, http, currentDate) => {
   });
   if (!flight) throw new Error("Unable to resolve a business flight fixture.");
 
-  const hotels = await findHotelOptions(
-    client,
-    table,
-    flight.destinationSlug,
-    depart,
-    ret,
-  );
-  const hotel = hotels[0];
-  const tripName = `${QA_TRIP_PREFIX} Business Flight + Hotel`;
+  const tripName = `${QA_TRIP_PREFIX} Business Round Trip`;
   const prepared = await ensureTrip(client, table, http, tripName, {
     qaSuite: "guided-booking",
-    scenario: "business-flight-hotel",
+    scenario: "business-round-trip",
   });
 
   const operations = [];
@@ -1026,17 +620,7 @@ const buildBusinessScenario = async (client, table, http, currentDate) => {
         prepared.tripId,
         buildFlightCandidatePayload(flight, {
           qaSuite: "guided-booking",
-          scenario: "business-flight-hotel",
-        }),
-      ),
-    );
-    operations.push(
-      await addItemToTrip(
-        http,
-        prepared.tripId,
-        buildHotelCandidatePayload(hotel, depart, ret, {
-          qaSuite: "guided-booking",
-          scenario: "business-flight-hotel",
+          scenario: "business-round-trip",
         }),
       ),
     );
@@ -1063,15 +647,9 @@ const buildBusinessScenario = async (client, table, http, currentDate) => {
       travelers: "1",
     },
   );
-  const hotelSearchPath = toHotelSearchPath(
-    flight.destinationSlug,
-    depart,
-    ret,
-  );
   const pageChecks = [
     await http.fetchText(flightResultsPath),
     await http.fetchText(flightResultsAltPath),
-    await http.fetchText(hotelSearchPath),
     ...(prepared.tripId
       ? [await http.fetchText(`/trips?trip=${prepared.tripId}`)]
       : []),
@@ -1089,9 +667,9 @@ const buildBusinessScenario = async (client, table, http, currentDate) => {
   ]);
 
   return {
-    key: "business-flight-hotel",
-    title: "Business flight + hotel",
-    coverage: ["Flights", "Hotels", "Trips"],
+    key: "business-round-trip",
+    title: "Business round trip",
+    coverage: ["Flights", "Trips"],
     fixture: {
       origin: flight.originName,
       destination: flight.destinationName,
@@ -1105,22 +683,15 @@ const buildBusinessScenario = async (client, table, http, currentDate) => {
         cabin: titleCase(flight.cabinClass),
         price: formatMoney(flight.priceCents, flight.currencyCode),
       },
-      hotel: {
-        id: hotel.id,
-        name: hotel.name,
-        price: formatMoney(hotel.priceCents, hotel.currencyCode),
-      },
       tripId: prepared.tripId,
     },
     urls: {
       flightResults: flightResultsPath,
-      hotelSearch: hotelSearchPath,
       trip: prepared.tripId ? `/trips?trip=${prepared.tripId}` : "",
     },
     flowSteps: [
       `Open ${flightResultsPath} and verify the round-trip search preserves the chosen return date in the UI.`,
-      `Open ${hotelSearchPath} and shortlist a hotel that feels credible for a short work stay.`,
-      `Open ${prepared.tripId ? `/trips?trip=${prepared.tripId}` : "/trips"} and confirm the flight-plus-hotel itinerary stays coherent after the manual date pin.`,
+      `Open ${prepared.tripId ? `/trips?trip=${prepared.tripId}` : "/trips"} and confirm the flight itinerary stays coherent after the manual date pin.`,
       "Change the return date once and re-check whether result ordering or price context changes in a believable way.",
     ],
     expectedOutcomes: [
@@ -1136,9 +707,9 @@ const buildBusinessScenario = async (client, table, http, currentDate) => {
       brokenStates:
         "Watch for trip dates collapsing back to one day or flight timing becoming inconsistent after edits.",
       frictionPoints:
-        "Note every manual correction needed to keep dates aligned across flights, hotels, and the trip builder.",
+        "Note every manual correction needed to keep dates aligned across flight search and the trip builder.",
       performance:
-        "Compare flight-results latency against hotels and note whether business edits feel sluggish.",
+        "Record flight-results latency and note whether business edits feel sluggish.",
     },
     automated: {
       pageChecks,
@@ -1166,91 +737,45 @@ const buildBudgetScenario = async (client, table, http, currentDate) => {
   if (!flight)
     throw new Error("Unable to resolve a budget-trip flight fixture.");
 
-  const hotels = await findHotelOptions(
-    client,
-    table,
+  const flightResultsPath = toFlightResultsPath(
+    flight.originSlug,
     flight.destinationSlug,
-    depart,
-    ret,
-    4,
+    "round-trip",
+    {
+      depart,
+      return: ret,
+      travelers: "1",
+    },
   );
-  const hotel = hotels[0];
-  const betterRatedHotel = hotels
-    .slice()
-    .sort(
-      (left, right) =>
-        Number(right.rating) - Number(left.rating) ||
-        Number(left.priceCents) - Number(right.priceCents),
-    )[0];
-  const pageChecks = [
-    await http.fetchText(
-      toFlightResultsPath(
-        flight.originSlug,
-        flight.destinationSlug,
-        "round-trip",
-        {
-          depart,
-          return: ret,
-          travelers: "1",
-        },
-      ),
-    ),
-    await http.fetchText(
-      toHotelSearchPath(flight.destinationSlug, depart, ret, {
-        sort: "price-asc",
-      }),
-    ),
-  ];
+  const pageChecks = [await http.fetchText(flightResultsPath)];
 
   return {
     key: "budget-constrained-trip",
     title: "Budget-constrained trip",
-    coverage: ["Flights", "Hotels"],
+    coverage: ["Flights"],
     fixture: {
       origin: flight.originName,
       destination: flight.destinationName,
       depart,
       returnDate: ret,
       cheapestFlight: formatMoney(flight.priceCents, flight.currencyCode),
-      cheapestHotel: formatMoney(hotel.priceCents, hotel.currencyCode),
-      betterRatedHotel:
-        betterRatedHotel && betterRatedHotel.id !== hotel.id
-          ? `${betterRatedHotel.name} at ${formatMoney(
-              betterRatedHotel.priceCents,
-              betterRatedHotel.currencyCode,
-            )}`
-          : null,
     },
     urls: {
-      flightResults: toFlightResultsPath(
-        flight.originSlug,
-        flight.destinationSlug,
-        "round-trip",
-        {
-          depart,
-          return: ret,
-          travelers: "1",
-        },
-      ),
-      hotelSearch: toHotelSearchPath(flight.destinationSlug, depart, ret, {
-        sort: "price-asc",
-      }),
+      flightResults: flightResultsPath,
     },
     flowSteps: [
       "Start with the cheapest flight result and verify whether a slightly pricier nonstop or earlier option is surfaced clearly enough to compare.",
-      "Open the hotel results sorted by price and compare the cheapest property against the best-rated visible alternative.",
-      "Decide whether the budget choice still feels trustworthy once fees, cancellation, and location context are considered.",
+      "Decide whether the budget choice still feels trustworthy once fees, baggage, and change or cancellation terms are considered.",
     ],
     expectedOutcomes: [
       "Price-sorted searches expose the cheapest credible options without hiding obvious tradeoffs.",
-      "A budget traveler can compare the cheapest hotel against a better-rated alternative without losing context.",
       "Low-price options still disclose enough trust information to avoid false value signals.",
     ],
     prompts: {
       trustFailures:
         "Capture any cheap option that looks attractive until hidden fees, weak cancellation detail, or vague policies appear.",
       rankingWeirdness:
-        "Note if clearly worse-value hotels or flights float above better low-cost choices.",
+        "Note if clearly worse-value flights float above better low-cost choices.",
       brokenStates:
         "Watch for empty filter states or totals that stop matching visible price cards when sorting by price.",
       frictionPoints:
@@ -1279,66 +804,38 @@ const buildLastMinuteScenario = async (client, table, http, currentDate) => {
   if (!flight)
     throw new Error("Unable to resolve a last-minute flight fixture.");
 
-  const hotels = await findHotelOptions(
-    client,
-    table,
+  const flightResultsPath = toFlightResultsPath(
+    flight.originSlug,
     flight.destinationSlug,
-    depart,
-    ret,
-    4,
+    "round-trip",
+    {
+      depart,
+      return: ret,
+      travelers: "1",
+    },
   );
-  const hotel = hotels[0];
-  const pageChecks = [
-    await http.fetchText(
-      toFlightResultsPath(
-        flight.originSlug,
-        flight.destinationSlug,
-        "round-trip",
-        {
-          depart,
-          return: ret,
-          travelers: "1",
-        },
-      ),
-    ),
-    await http.fetchText(
-      toHotelSearchPath(flight.destinationSlug, depart, ret),
-    ),
-  ];
+  const pageChecks = [await http.fetchText(flightResultsPath)];
 
   return {
     key: "last-minute-booking",
     title: "Last-minute booking",
-    coverage: ["Flights", "Hotels"],
+    coverage: ["Flights"],
     fixture: {
       origin: flight.originName,
       destination: flight.destinationName,
       depart,
       returnDate: ret,
       flightPrice: formatMoney(flight.priceCents, flight.currencyCode),
-      hotelPrice: formatMoney(hotel.priceCents, hotel.currencyCode),
     },
     urls: {
-      flightResults: toFlightResultsPath(
-        flight.originSlug,
-        flight.destinationSlug,
-        "round-trip",
-        {
-          depart,
-          return: ret,
-          travelers: "1",
-        },
-      ),
-      hotelSearch: toHotelSearchPath(flight.destinationSlug, depart, ret),
+      flightResults: flightResultsPath,
     },
     flowSteps: [
       "Open the last-minute flight results and verify whether urgency increases trust detail instead of removing it.",
-      "Open the matching hotel search for the same dates and look for stale availability or price mismatch signals.",
-      "Revisit both surfaces after one manual refresh and note whether prices, availability, and totals stay coherent.",
+      "Revisit the results after one manual refresh and note whether prices, availability, and totals stay coherent.",
     ],
     expectedOutcomes: [
       "Last-minute routes still surface clear price, timing, and availability context.",
-      "Hotel availability remains believable for the same near-term window.",
       "Refresh actions do not push the journey into broken or contradictory states.",
     ],
     prompts: {
@@ -1360,342 +857,10 @@ const buildLastMinuteScenario = async (client, table, http, currentDate) => {
   };
 };
 
-const buildMultiItemScenario = async (client, table, http, currentDate) => {
-  const depart = nextWeekday(currentDate, 5);
-  const ret = addDays(depart, 2);
-  const flight = await findFlightCandidate(client, table, {
-    originSlugs: ["new-york", "denver"],
-    destinationSlugs: ["las-vegas", "orlando", "miami"],
-    startDate: depart,
-    endDate: addDays(depart, 2),
-    itineraryType: "round-trip",
-    strategy: "price",
-  });
-  if (!flight)
-    throw new Error("Unable to resolve a multi-item itinerary flight fixture.");
-
-  const hotels = await findHotelOptions(
-    client,
-    table,
-    flight.destinationSlug,
-    depart,
-    ret,
-    5,
-  );
-  const cars = await findCarOptions(
-    client,
-    table,
-    flight.destinationSlug,
-    depart,
-    ret,
-    6,
-  );
-  const hotel = hotels[0];
-  const car = cars[0];
-  const tripName = `${QA_TRIP_PREFIX} Multi-item Replacements`;
-  const prepared = await ensureTrip(client, table, http, tripName, {
-    qaSuite: "guided-booking",
-    scenario: "multi-item-replacements",
-  });
-
-  const operations = [];
-  if (prepared.tripId) {
-    operations.push(
-      await patchTrip(http, prepared.tripId, {
-        startDate: depart,
-        endDate: ret,
-        dateSource: "manual",
-      }),
-    );
-    operations.push(
-      await addItemToTrip(
-        http,
-        prepared.tripId,
-        buildFlightCandidatePayload(flight, {
-          qaSuite: "guided-booking",
-          scenario: "multi-item-replacements",
-        }),
-      ),
-    );
-    operations.push(
-      await addItemToTrip(
-        http,
-        prepared.tripId,
-        buildHotelCandidatePayload(hotel, depart, ret, {
-          qaSuite: "guided-booking",
-          scenario: "multi-item-replacements",
-        }),
-      ),
-    );
-    operations.push(
-      await addItemToTrip(
-        http,
-        prepared.tripId,
-        buildCarCandidatePayload(car, depart, ret, {
-          qaSuite: "guided-booking",
-          scenario: "multi-item-replacements",
-        }),
-      ),
-    );
-  }
-
-  const trip = prepared.tripId ? await getTrip(http, prepared.tripId) : null;
-  const hotelItem =
-    trip?.json?.trip?.items?.find((entry) => entry.itemType === "hotel") ||
-    null;
-  const carItem =
-    trip?.json?.trip?.items?.find((entry) => entry.itemType === "car") || null;
-  const hotelOptions =
-    prepared.tripId && hotelItem
-      ? await getReplacementOptions(http, prepared.tripId, hotelItem.id)
-      : null;
-  const carOptions =
-    prepared.tripId && carItem
-      ? await getReplacementOptions(http, prepared.tripId, carItem.id)
-      : null;
-  const hotelAlternative = getDistinctAlternative(
-    hotelOptions?.json?.options || [],
-    hotel.id,
-  );
-  const carAlternative = getDistinctAlternative(
-    carOptions?.json?.options || [],
-    car.id,
-  );
-  const hotelPreview =
-    prepared.tripId && hotelItem && hotelAlternative
-      ? await previewReplace(
-          http,
-          prepared.tripId,
-          hotelItem.id,
-          hotelAlternative.candidate,
-        )
-      : null;
-  const carPreview =
-    prepared.tripId && carItem && carAlternative
-      ? await previewReplace(
-          http,
-          prepared.tripId,
-          carItem.id,
-          carAlternative.candidate,
-        )
-      : null;
-
-  return {
-    key: "multi-item-itinerary-with-replacements",
-    title: "Multi-item itinerary with replacements",
-    coverage: ["Flights", "Hotels", "Cars", "Trips"],
-    fixture: {
-      origin: flight.originName,
-      destination: flight.destinationName,
-      depart,
-      returnDate: ret,
-      flightId: flight.id,
-      hotelId: hotel.id,
-      carId: car.id,
-      tripId: prepared.tripId,
-      hotelReplacementCount: hotelOptions?.json?.options?.length || 0,
-      carReplacementCount: carOptions?.json?.options?.length || 0,
-    },
-    urls: {
-      trip: prepared.tripId ? `/trips?trip=${prepared.tripId}` : "",
-    },
-    flowSteps: [
-      `Open ${prepared.tripId ? `/trips?trip=${prepared.tripId}` : "/trips"} and confirm the prepared trip contains flight, hotel, and car items in one itinerary.`,
-      "Open hotel replacement options, preview a swap, and verify the price/coherence impact is understandable before apply.",
-      "Repeat the replacement flow for the car item and compare whether airport-versus-city tradeoffs stay explicit.",
-      "Check that the itinerary remains coherent after one replacement preview and one applied change.",
-    ],
-    expectedOutcomes: [
-      "Replacement options are available for hotel and car items.",
-      "Preview explains price, timing, and coherence impact before the change is applied.",
-      "After a swap, the trip remains readable and the rollback context stays intact.",
-    ],
-    prompts: {
-      trustFailures:
-        "Capture any preview that hides cost or schedule consequences until after apply.",
-      rankingWeirdness:
-        "Check whether replacement options are ordered sensibly for price, quality, and location tradeoffs.",
-      brokenStates:
-        "Watch for preview drawers that fail to open, stale items after apply, or rollback gaps.",
-      frictionPoints:
-        "List any manual steps needed to understand why one replacement is recommended over another.",
-      performance:
-        "Record preview/apply latency and whether the itinerary UI blocks during swaps.",
-    },
-    automated: {
-      pageChecks: prepared.tripId
-        ? [await http.fetchText(`/trips?trip=${prepared.tripId}`)]
-        : [],
-      apiChecks: operations
-        .concat(trip ? [trip] : [])
-        .concat(hotelOptions ? [hotelOptions] : [])
-        .concat(carOptions ? [carOptions] : [])
-        .concat(hotelPreview ? [hotelPreview] : [])
-        .concat(carPreview ? [carPreview] : []),
-    },
-  };
-};
-
-const buildBundleScenario = async (client, table, http, currentDate) => {
-  const depart = nextWeekday(currentDate, 1);
-  const manualEndDate = addDays(depart, 2);
-  const flight = await findFlightCandidate(client, table, {
-    originSlugs: ["new-york", "denver"],
-    destinationSlugs: ["washington-dc", "boston", "chicago"],
-    startDate: depart,
-    endDate: addDays(depart, 3),
-    itineraryType: "round-trip",
-    strategy: "business",
-  });
-  if (!flight)
-    throw new Error("Unable to resolve a bundle-suggestion flight fixture.");
-
-  const tripName = `${QA_TRIP_PREFIX} Bundle Suggestion Override`;
-  const prepared = await ensureTrip(client, table, http, tripName, {
-    qaSuite: "guided-booking",
-    scenario: "bundle-override",
-  });
-  if (!prepared.tripId) {
-    throw new Error("Unable to prepare the bundle suggestion QA trip.");
-  }
-
-  const operations = [];
-  operations.push(
-    await addItemToTrip(
-      http,
-      prepared.tripId,
-      buildFlightCandidatePayload(flight, {
-        qaSuite: "guided-booking",
-        scenario: "bundle-override",
-      }),
-    ),
-  );
-
-  const preManual = await getTrip(http, prepared.tripId);
-  operations.push(preManual);
-  operations.push(
-    await patchTrip(http, prepared.tripId, {
-      startDate: depart,
-      endDate: manualEndDate,
-      dateSource: "manual",
-    }),
-  );
-  const postManual = await getTrip(http, prepared.tripId);
-  operations.push(postManual);
-
-  const suggestion =
-    postManual.json?.trip?.bundling?.suggestions?.find(
-      (entry) => entry.itemType === "hotel",
-    ) || null;
-  let addSuggestion = null;
-  let addedTrip = null;
-  let replacementOptions = null;
-  let preview = null;
-  let apply = null;
-
-  if (suggestion) {
-    addSuggestion = await addItemToTrip(
-      http,
-      prepared.tripId,
-      suggestion.tripCandidate,
-    );
-    operations.push(addSuggestion);
-    addedTrip = await getTrip(http, prepared.tripId);
-    operations.push(addedTrip);
-    const hotelItem = addedTrip.json?.trip?.items?.find(
-      (entry) =>
-        entry.itemType === "hotel" &&
-        Number(entry.hotelId) === Number(suggestion.inventory.inventoryId),
-    );
-    if (hotelItem) {
-      replacementOptions = await getReplacementOptions(
-        http,
-        prepared.tripId,
-        hotelItem.id,
-      );
-      operations.push(replacementOptions);
-      const manualAlternative = getDistinctAlternative(
-        replacementOptions.json?.options || [],
-        suggestion.inventory.inventoryId,
-      );
-      if (manualAlternative) {
-        preview = await previewReplace(
-          http,
-          prepared.tripId,
-          hotelItem.id,
-          manualAlternative.candidate,
-        );
-        operations.push(preview);
-        apply = await applyReplace(
-          http,
-          prepared.tripId,
-          hotelItem.id,
-          manualAlternative.candidate,
-        );
-        operations.push(apply);
-      }
-    }
-  }
-
-  return {
-    key: "smart-bundle-suggestion-with-manual-override",
-    title: "Smart bundle suggestion with manual override",
-    coverage: ["Flights", "Trips", "Bundles", "Hotels"],
-    fixture: {
-      origin: flight.originName,
-      destination: flight.destinationName,
-      depart,
-      manualEndDate,
-      tripId: prepared.tripId,
-      preManualSuggestionCount:
-        preManual.json?.trip?.bundling?.suggestions?.length || 0,
-      postManualSuggestionCount:
-        postManual.json?.trip?.bundling?.suggestions?.length || 0,
-      manualOverrideSelectionMode:
-        preview?.json?.preview?.bundleImpact?.selectionMode ||
-        apply?.json?.preview?.bundleImpact?.selectionMode ||
-        null,
-    },
-    urls: {
-      trip: `/trips?trip=${prepared.tripId}`,
-    },
-    flowSteps: [
-      `Open /trips?trip=${prepared.tripId} and review the flight-only trip before manual dates are pinned.`,
-      "Confirm whether the bundling rail is empty or weak before the trip has an explicit end date.",
-      "After manual dates are applied, review the suggested hotel and read the explanation before accepting it.",
-      "Use replacement options on the bundled hotel and preview a manual override before applying it.",
-    ],
-    expectedOutcomes: [
-      "The trip surfaces a credible hotel suggestion once the stay window is explicit.",
-      "Bundle explanations describe price position and tradeoffs before add.",
-      "Manual override preview clearly states that the selection moved away from the recommended bundle.",
-    ],
-    prompts: {
-      trustFailures:
-        "Call out any place where the bundle suggestion or override hides why it was chosen.",
-      rankingWeirdness:
-        "Check whether the recommended bundle looks weaker than obvious alternatives without explanation.",
-      brokenStates:
-        "Watch for bundle cards disappearing after add, replacement previews not loading, or trip totals desyncing.",
-      frictionPoints:
-        "List the steps required to go from a recommendation to a confident override decision.",
-      performance:
-        "Note the time from opening the trip to seeing suggestions, replacement options, and preview impact.",
-    },
-    automated: {
-      pageChecks: [await http.fetchText(`/trips?trip=${prepared.tripId}`)],
-      apiChecks: operations,
-    },
-  };
-};
-
 const collectFindings = (scenarios) => {
   const findings = [];
   const business = scenarios.find(
-    (entry) => entry.key === "business-flight-hotel",
-  );
-  const replacements = scenarios.find(
-    (entry) => entry.key === "multi-item-itinerary-with-replacements",
+    (entry) => entry.key === "business-round-trip",
   );
   const allApiChecks = scenarios.flatMap(
     (entry) => entry.automated.apiChecks || [],
@@ -1721,8 +886,8 @@ const collectFindings = (scenarios) => {
       evidence:
         "The same round-trip results fingerprint was returned after shifting only the return date in the business scenario.",
       followOn:
-        "Treat return date as a first-class query input all the way through result retrieval and bundle intelligence.",
-      scenarios: ["Business flight + hotel"],
+        "Treat return date as a first-class query input all the way through result retrieval.",
+      scenarios: ["Business round trip"],
     });
   }
 
@@ -1744,26 +909,7 @@ const collectFindings = (scenarios) => {
       )}ms in the prepared QA run.`,
       followOn:
         "Reduce trip mutation round-trips or move expensive recomputation off the blocking path so apply/replace stays interactive.",
-      scenarios: [
-        "Multi-item itinerary with replacements",
-        "Smart bundle suggestion with manual override",
-      ],
-    });
-  }
-
-  if (
-    Number(replacements?.fixture?.hotelReplacementCount || 0) < 2 ||
-    Number(replacements?.fixture?.carReplacementCount || 0) < 2
-  ) {
-    findings.push({
-      severity: "medium",
-      title:
-        "Replacement depth is thin for at least one prepared multi-item scenario",
-      evidence:
-        "One of the replacement panels returned fewer than two credible alternatives during the prepared replacement flow.",
-      followOn:
-        "Broaden replacement candidate scoring or fall back more gracefully when the inventory pool is shallow.",
-      scenarios: ["Multi-item itinerary with replacements"],
+      scenarios: ["Business round trip"],
     });
   }
 
@@ -1780,12 +926,8 @@ const collectFindings = (scenarios) => {
         0,
       )}ms across the QA run.`,
       followOn:
-        "Profile trip-detail recomputation and trim repeated bundling/revalidation work on read-after-write paths.",
-      scenarios: [
-        "Weekend leisure trip",
-        "Business flight + hotel",
-        "Multi-item itinerary with replacements",
-      ],
+        "Profile trip-detail recomputation and trim repeated revalidation work on read-after-write paths.",
+      scenarios: ["Business round trip"],
     });
   }
 
@@ -1799,12 +941,7 @@ const collectFindings = (scenarios) => {
       )}ms across add, preview, and apply requests.`,
       followOn:
         "Set an interaction budget for trip edits and instrument the slowest repository paths so future stabilization work has a measurable target.",
-      scenarios: [
-        "Weekend leisure trip",
-        "Business flight + hotel",
-        "Multi-item itinerary with replacements",
-        "Smart bundle suggestion with manual override",
-      ],
+      scenarios: ["Business round trip"],
     });
   }
 
@@ -1826,7 +963,7 @@ const renderMarkdown = (report) => {
     "",
     "1. Start the Andacity app locally.",
     "2. Run this harness to refresh live fixtures after a reseed.",
-    "3. Execute the six scenarios below against the generated URLs and prepared trip ids.",
+    "3. Execute the scenarios below against the generated URLs and prepared trip ids.",
     "4. Append manual observations in the trust, ranking, broken-state, friction, and performance slots.",
     "",
   ];
@@ -1965,19 +1102,12 @@ const main = async () => {
 
     const scenarios = [];
     scenarios.push(
-      await buildWeekendScenario(client, table, http, currentDate),
-    );
-    scenarios.push(
       await buildBusinessScenario(client, table, http, currentDate),
     );
     scenarios.push(await buildBudgetScenario(client, table, http, currentDate));
     scenarios.push(
       await buildLastMinuteScenario(client, table, http, currentDate),
     );
-    scenarios.push(
-      await buildMultiItemScenario(client, table, http, currentDate),
-    );
-    scenarios.push(await buildBundleScenario(client, table, http, currentDate));
 
     const report = {
       generatedAt: new Date().toISOString(),

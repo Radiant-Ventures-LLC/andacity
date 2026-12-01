@@ -2,7 +2,7 @@
  * CLAUDE-UI-002 — ResultCard base primitive.
  *
  * Summary-first card scaffold for result lists. Named slots keep a consistent
- * anatomy across verticals while letting each vertical render its own content:
+ * anatomy while letting each result type render its own content:
  *   media · identity · facts · price · action · trust
  * Price is the visual anchor; details stay quiet. Built on `--ui-*`.
  */

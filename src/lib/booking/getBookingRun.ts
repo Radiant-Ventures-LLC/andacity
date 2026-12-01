@@ -52,10 +52,8 @@ const normalizeBookingItemExecutionStatus = (
     : "pending";
 };
 
-const normalizeVertical = (value: unknown): BookableVertical => {
-  return value === "flight" || value === "hotel" || value === "car"
-    ? value
-    : "hotel";
+const normalizeVertical = (value: unknown): BookableVertical | null => {
+  return value === "flight" ? value : null;
 };
 
 const normalizeBookingExecutionSummary = (
@@ -75,11 +73,13 @@ const normalizeBookingExecutionSummary = (
         .map((entry) => {
           const item = isRecord(entry) ? entry : null;
           if (!item) return null;
+          const vertical = normalizeVertical(item.vertical);
+          if (!vertical) return null;
           return {
             checkoutItemKey: toNullableText(item.checkoutItemKey) || "item",
             tripItemId: toPositiveInteger(item.tripItemId),
             title: toNullableText(item.title) || "Checkout item",
-            vertical: normalizeVertical(item.vertical),
+            vertical,
             provider: toNullableText(item.provider),
             status: normalizeBookingItemExecutionStatus(item.status),
             providerBookingReference: toNullableText(
@@ -152,7 +152,7 @@ export const mapBookingItemExecutionRow = (
     checkoutItemKey: row.checkoutItemKey,
     tripItemId: row.tripItemId ?? null,
     title: row.title,
-    vertical: normalizeVertical(row.vertical),
+    vertical: row.vertical,
     provider: toNullableText(row.provider),
     status: normalizeBookingItemExecutionStatus(row.status),
     providerBookingReference: toNullableText(row.providerBookingReference),

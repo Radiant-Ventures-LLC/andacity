@@ -128,11 +128,7 @@ const buildTripReference = (tripId: number) => {
   return `TRIP-${String(Math.max(0, tripId)).padStart(6, "0")}`;
 };
 
-const getVerticalLabel = (value: BookingConfirmationItem["vertical"]) => {
-  if (value === "hotel") return "Hotel";
-  if (value === "car") return "Car rental";
-  return "Flight";
-};
+const getVerticalLabel = () => "Flight";
 
 const getItemStatusDisplay = (
   status: ConfirmationItemStatus,
@@ -195,8 +191,6 @@ const describeTripSummary = (items: BookingConfirmationItem[]) => {
 
   const parts = [
     counts.flight ? pluralize(counts.flight, "flight") : null,
-    counts.hotel ? pluralize(counts.hotel, "hotel") : null,
-    counts.car ? pluralize(counts.car, "car rental") : null,
   ].filter((part): part is string => Boolean(part));
 
   if (parts.length) return parts.join(" · ");
@@ -381,7 +375,7 @@ export const getConfirmationPageModel = (
 
     return {
       id: item.id,
-      verticalLabel: getVerticalLabel(item.vertical),
+      verticalLabel: getVerticalLabel(),
       title: item.title,
       subtitle: item.subtitle,
       dateLabel: formatConfirmationDateRange(item.startAt, item.endAt),

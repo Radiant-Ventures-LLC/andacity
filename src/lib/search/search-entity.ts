@@ -1,13 +1,9 @@
 import {
-  buildCarInventoryId,
   buildFlightInventoryId,
-  buildHotelInventoryId,
   parseInventoryId,
 } from '../inventory/inventory-id.ts'
 import {
-  buildCarEntityHref,
   buildFlightEntityHref,
-  buildHotelEntityHref,
   isBookableEntityPath,
 } from '../entities/routing.ts'
 import {
@@ -16,27 +12,14 @@ import {
 } from '../booking/bookable-entity.ts'
 import type {
   BookableEntity,
-  CarBookableEntity,
   FlightBookableEntity,
-  HotelBookableEntity,
 } from '../../types/bookable-entity'
 import type {
-  CarSearchEntity,
-  CarSearchEntityPayload,
   FlightSearchEntity,
   FlightSearchEntityPayload,
-  HotelSearchEntity,
-  HotelSearchEntityPayload,
   SearchEntity,
   SearchEntityPrice,
 } from '../../types/search-entity'
-import type {
-  HotelPropertySummary,
-  HotelPolicySummary,
-  HotelPriceSummary,
-  HotelProviderMetadata,
-  HotelRoomSummary,
-} from '../../types/hotels/provider'
 
 type SearchRecord = Record<string, unknown>
 
@@ -70,74 +53,6 @@ export type FlightSearchEntityContext = {
   durationMinutes?: number | null
 }
 
-export type HotelSearchEntitySource = {
-  id?: string
-  inventoryId?: number | null
-  slug?: string | null
-  name?: string | null
-  neighborhood?: string | null
-  stars?: number | null
-  rating?: number | null
-  reviewCount?: number | null
-  priceFrom?: number | null
-  currency?: string | null
-  image?: string | null
-}
-
-export type HotelSearchEntityContext = {
-  checkInDate?: string | null
-  checkOutDate?: string | null
-  occupancy?: number | string | null
-  roomType?: string | null
-  providerName?: string | null
-  providerOfferId?: string | null
-  ratePlanId?: string | null
-  ratePlan?: string | null
-  boardType?: string | null
-  cancellationPolicy?: string | null
-  policy?: HotelPolicySummary | null
-  priceSummary?: HotelPriceSummary | null
-  propertySummary?: HotelPropertySummary | null
-  roomSummary?: HotelRoomSummary | null
-  inclusions?: string[] | null
-  providerMetadata?: HotelProviderMetadata | null
-  priceAmountCents?: number | null
-  snapshotTimestamp?: string | null
-  imageUrl?: string | null
-  href?: string | null
-  provider?: string | null
-  assumedStayDates?: boolean
-  assumedOccupancy?: boolean
-}
-
-export type CarSearchEntitySource = {
-  id?: string
-  inventoryId?: number | null
-  locationId?: number | string | null
-  slug?: string | null
-  name?: string | null
-  pickupArea?: string | null
-  vehicleName?: string | null
-  category?: string | null
-  transmission?: string | null
-  seats?: number | null
-  priceFrom?: number | null
-  currency?: string | null
-  image?: string | null
-}
-
-export type CarSearchEntityContext = {
-  pickupDateTime?: string | null
-  dropoffDateTime?: string | null
-  providerLocationId?: string | number | null
-  vehicleClass?: string | null
-  priceAmountCents?: number | null
-  snapshotTimestamp?: string | null
-  imageUrl?: string | null
-  href?: string | null
-  assumedRentalWindow?: boolean
-}
-
 const isRecord = (value: unknown): value is SearchRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -149,17 +64,11 @@ const toNullableText = (value: unknown) => {
 const hasStringOrNull = (value: unknown): value is string | null =>
   value === null || typeof value === 'string'
 
-const hasNumberOrNull = (value: unknown): value is number | null =>
-  value === null || (typeof value === 'number' && Number.isFinite(value))
-
 const hasIntegerOrNull = (value: unknown): value is number | null =>
   value === null || (typeof value === 'number' && Number.isInteger(value))
 
 const hasOptionalStringOrNull = (record: SearchRecord, key: string) =>
   !(key in record) || hasStringOrNull(record[key])
-
-const hasOptionalNumberOrNull = (record: SearchRecord, key: string) =>
-  !(key in record) || hasNumberOrNull(record[key])
 
 const hasOptionalIntegerOrNull = (record: SearchRecord, key: string) =>
   !(key in record) || hasIntegerOrNull(record[key])
@@ -168,12 +77,6 @@ const toFiniteInteger = (value: unknown) => {
   const parsed = typeof value === 'number' ? value : Number(value)
   if (!Number.isFinite(parsed)) return null
   return Math.round(parsed)
-}
-
-const toPositiveInteger = (value: unknown) => {
-  const parsed = toFiniteInteger(value)
-  if (parsed == null || parsed < 1) return null
-  return parsed
 }
 
 const normalizeCurrencyCode = (value: unknown) => {
@@ -219,54 +122,6 @@ const toTruthyStrings = (parts: Array<unknown>) =>
   parts
     .map((part) => toNullableText(part))
     .filter((part): part is string => Boolean(part))
-
-const cloneStringArray = (value: string[] | null | undefined) => {
-  if (!Array.isArray(value)) return value == null ? null : undefined
-  return value.map((entry) => String(entry))
-}
-
-const cloneHotelPolicy = (
-  value: HotelPolicySummary | null | undefined,
-): HotelPolicySummary | null => {
-  if (!value) return null
-  return { ...value }
-}
-
-const cloneHotelPriceSummary = (
-  value: HotelPriceSummary | null | undefined,
-): HotelPriceSummary | null => {
-  if (!value) return null
-  return { ...value }
-}
-
-const cloneHotelPropertySummary = (
-  value: HotelPropertySummary | null | undefined,
-): HotelPropertySummary | null => {
-  if (!value) return null
-  return {
-    ...value,
-    amenities: cloneStringArray(value.amenities) || null,
-    notes: cloneStringArray(value.notes) || null,
-  }
-}
-
-const cloneHotelRoomSummary = (
-  value: HotelRoomSummary | null | undefined,
-): HotelRoomSummary | null => {
-  if (!value) return null
-  return {
-    ...value,
-    features: cloneStringArray(value.features) || null,
-    badges: cloneStringArray(value.badges) || null,
-  }
-}
-
-const cloneHotelProviderMetadata = (
-  value: HotelProviderMetadata | null | undefined,
-): HotelProviderMetadata | null => {
-  if (!value) return null
-  return { ...value }
-}
 
 export const buildSearchEntityPrice = (input: {
   amountCents?: unknown
@@ -411,172 +266,9 @@ export const toFlightSearchEntity = (
   )
 }
 
-export const toHotelSearchEntity = (
-  source: HotelSearchEntitySource,
-  context: HotelSearchEntityContext,
-): HotelSearchEntity<HotelSearchEntityPayload> => {
-  const hotelId =
-    toNullableText(source.inventoryId) ??
-    toNullableText(source.slug) ??
-    toNullableText(source.id) ??
-    toNullableText(source.name) ??
-    'unknown-hotel'
-  const checkInDate = toNullableText(context.checkInDate)
-  const checkOutDate = toNullableText(context.checkOutDate)
-  const occupancy = toPositiveInteger(context.occupancy)
-  const roomType = toNullableText(context.roomType) ?? 'standard'
-  const inventoryId = buildHotelInventoryId({
-    hotelId,
-    checkInDate: checkInDate || '',
-    checkOutDate: checkOutDate || '',
-    roomType,
-    occupancy: occupancy ?? '',
-    provider: toNullableText(context.providerName),
-    providerOfferId: toNullableText(context.providerOfferId),
-    ratePlanId: toNullableText(context.ratePlanId) ?? toNullableText(context.ratePlan),
-    boardType: toNullableText(context.boardType),
-    cancellationPolicy: toNullableText(context.cancellationPolicy),
-  })
-  const title = buildSearchEntityTitle(source.name) || hotelId
-  const subtitle = buildSearchEntitySubtitle([
-    source.neighborhood,
-    toFiniteInteger(source.stars) != null ? `${toFiniteInteger(source.stars)}★` : null,
-    hasNumberOrNull(source.rating) && source.rating != null ? `${source.rating.toFixed(1)}/10` : null,
-  ])
-
-  return attachBookableSnapshot(
-    assertSearchEntity({
-    inventoryId,
-    vertical: 'hotel',
-    provider: toNullableText(context.provider),
-    snapshotTimestamp: toNullableText(context.snapshotTimestamp),
-    price: buildSearchEntityPrice({
-      amountCents: context.priceAmountCents,
-      amount: source.priceFrom,
-      currency: source.currency,
-    }),
-    title,
-    subtitle,
-    imageUrl: toNullableText(context.imageUrl) ?? toNullableText(source.image),
-    href: resolveCanonicalHref(context.href, () => buildHotelEntityHref(inventoryId)),
-    payload: {
-      providerInventoryId: toFiniteInteger(source.inventoryId),
-      hotelId,
-      hotelSlug: toNullableText(source.slug),
-      checkInDate,
-      checkOutDate,
-      roomType,
-      occupancy,
-      providerOfferId: toNullableText(context.providerOfferId),
-      ratePlanId: toNullableText(context.ratePlanId),
-      ratePlan: toNullableText(context.ratePlan),
-      boardType: toNullableText(context.boardType),
-      cancellationPolicy: toNullableText(context.cancellationPolicy),
-      policy: cloneHotelPolicy(context.policy),
-      priceSummary: cloneHotelPriceSummary(context.priceSummary),
-      propertySummary: cloneHotelPropertySummary(context.propertySummary),
-      roomSummary: cloneHotelRoomSummary(context.roomSummary),
-      inclusions: cloneStringArray(context.inclusions),
-      providerMetadata: cloneHotelProviderMetadata(context.providerMetadata),
-      assumedStayDates: context.assumedStayDates || undefined,
-      assumedOccupancy: context.assumedOccupancy || undefined,
-    },
-    stay: {
-      checkInDate,
-      checkOutDate,
-      occupancy,
-    },
-    metadata: {
-      hotelId,
-      roomType,
-      stars: toFiniteInteger(source.stars),
-      rating: hasNumberOrNull(source.rating) ? source.rating : null,
-      reviewCount: toFiniteInteger(source.reviewCount),
-      neighborhood: toNullableText(source.neighborhood),
-    },
-    }),
-  )
-}
-
-export const toCarSearchEntity = (
-  source: CarSearchEntitySource,
-  context: CarSearchEntityContext,
-): CarSearchEntity<CarSearchEntityPayload> => {
-  const providerLocationId =
-    toNullableText(context.providerLocationId) ??
-    toNullableText(source.locationId) ??
-    toNullableText(source.inventoryId) ??
-    toNullableText(source.slug) ??
-    toNullableText(source.id) ??
-    toNullableText(source.name) ??
-    'unknown-location'
-  const pickupDateTime = toNullableText(context.pickupDateTime)
-  const dropoffDateTime = toNullableText(context.dropoffDateTime)
-  const vehicleClass =
-    toNullableText(context.vehicleClass) ??
-    toNullableText(source.category) ??
-    toNullableText(source.vehicleName) ??
-    'standard'
-  const inventoryId = buildCarInventoryId({
-    providerLocationId,
-    pickupDateTime: pickupDateTime || '',
-    dropoffDateTime: dropoffDateTime || '',
-    vehicleClass,
-  })
-  const title = buildSearchEntityTitle(source.name) || vehicleClass || inventoryId
-  const subtitle = buildSearchEntitySubtitle([
-    source.vehicleName || source.category,
-    source.pickupArea,
-    source.transmission,
-  ])
-
-  return attachBookableSnapshot(
-    assertSearchEntity({
-    inventoryId,
-    vertical: 'car',
-    provider: toNullableText(source.name),
-    snapshotTimestamp: toNullableText(context.snapshotTimestamp),
-    price: buildSearchEntityPrice({
-      amountCents: context.priceAmountCents,
-      amount: source.priceFrom,
-      currency: source.currency,
-    }),
-    title,
-    subtitle,
-    imageUrl: toNullableText(context.imageUrl) ?? toNullableText(source.image),
-    href: resolveCanonicalHref(context.href, () => buildCarEntityHref(inventoryId)),
-    payload: {
-      providerInventoryId: toFiniteInteger(source.inventoryId),
-      providerLocationId,
-      pickupDateTime,
-      dropoffDateTime,
-      vehicleClass,
-      assumedRentalWindow: context.assumedRentalWindow || undefined,
-    },
-    rental: {
-      pickupDateTime,
-      dropoffDateTime,
-    },
-    metadata: {
-      providerLocationId,
-      vehicleClass,
-      transmission: toNullableText(source.transmission),
-      seats: toPositiveInteger(source.seats),
-      pickupArea: toNullableText(source.pickupArea),
-    },
-    }),
-  )
-}
-
 export function toBookableEntity(
   entity: FlightSearchEntity<FlightSearchEntityPayload>,
 ): FlightBookableEntity
-export function toBookableEntity(
-  entity: HotelSearchEntity<HotelSearchEntityPayload>,
-): HotelBookableEntity
-export function toBookableEntity(
-  entity: CarSearchEntity<CarSearchEntityPayload>,
-): CarBookableEntity
 export function toBookableEntity<TPayload extends Record<string, unknown>>(
   entity: SearchEntity<TPayload>,
 ): BookableEntity
@@ -598,7 +290,7 @@ export const isSearchEntity = (value: unknown): value is SearchEntity => {
   if (!parsedInventory || parsedInventory.vertical !== vertical) return false
 
   if (
-    (vertical !== 'flight' && vertical !== 'hotel' && vertical !== 'car') ||
+    vertical !== 'flight' ||
     !hasStringOrNull(value.provider) ||
     !hasStringOrNull(value.snapshotTimestamp) ||
     !hasStringOrNull(value.subtitle) ||
@@ -632,45 +324,15 @@ export const isSearchEntity = (value: unknown): value is SearchEntity => {
     }
   }
 
-  if (vertical === 'flight') {
-    if (!isRecord(value.route) || !isRecord(value.metadata)) return false
-
-    return (
-      hasStringOrNull(value.route.origin) &&
-      hasStringOrNull(value.route.destination) &&
-      hasStringOrNull(value.route.departDate) &&
-      hasOptionalStringOrNull(value.metadata, 'carrier') &&
-      hasOptionalStringOrNull(value.metadata, 'flightNumber') &&
-      hasOptionalIntegerOrNull(value.metadata, 'stops') &&
-      hasOptionalIntegerOrNull(value.metadata, 'durationMinutes')
-    )
-  }
-
-  if (vertical === 'hotel') {
-    if (!isRecord(value.stay) || !isRecord(value.metadata)) return false
-
-    return (
-      hasStringOrNull(value.stay.checkInDate) &&
-      hasStringOrNull(value.stay.checkOutDate) &&
-      hasIntegerOrNull(value.stay.occupancy) &&
-      hasOptionalStringOrNull(value.metadata, 'hotelId') &&
-      hasOptionalStringOrNull(value.metadata, 'roomType') &&
-      hasOptionalIntegerOrNull(value.metadata, 'stars') &&
-      hasOptionalNumberOrNull(value.metadata, 'rating') &&
-      hasOptionalIntegerOrNull(value.metadata, 'reviewCount') &&
-      hasOptionalStringOrNull(value.metadata, 'neighborhood')
-    )
-  }
-
-  if (!isRecord(value.rental) || !isRecord(value.metadata)) return false
+  if (!isRecord(value.route) || !isRecord(value.metadata)) return false
 
   return (
-    hasStringOrNull(value.rental.pickupDateTime) &&
-    hasStringOrNull(value.rental.dropoffDateTime) &&
-    hasOptionalStringOrNull(value.metadata, 'providerLocationId') &&
-    hasOptionalStringOrNull(value.metadata, 'vehicleClass') &&
-    hasOptionalStringOrNull(value.metadata, 'transmission') &&
-    hasOptionalIntegerOrNull(value.metadata, 'seats') &&
-    hasOptionalStringOrNull(value.metadata, 'pickupArea')
+    hasStringOrNull(value.route.origin) &&
+    hasStringOrNull(value.route.destination) &&
+    hasStringOrNull(value.route.departDate) &&
+    hasOptionalStringOrNull(value.metadata, 'carrier') &&
+    hasOptionalStringOrNull(value.metadata, 'flightNumber') &&
+    hasOptionalIntegerOrNull(value.metadata, 'stops') &&
+    hasOptionalIntegerOrNull(value.metadata, 'durationMinutes')
   )
 }

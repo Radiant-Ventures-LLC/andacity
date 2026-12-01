@@ -53,7 +53,6 @@ export const validateCheckoutTravelerProfile = (input: {
   checkoutItemKey?: string | null;
   role?: TravelerValidationIssue["role"];
   groupId?: string | null;
-  minimumDriverAge?: number | null;
   requiresPassport?: boolean;
 }): TravelerValidationIssue[] => {
   const issues: TravelerValidationIssue[] = [];
@@ -158,44 +157,6 @@ export const validateCheckoutTravelerProfile = (input: {
         groupId: input.groupId,
       }),
     );
-  }
-
-  if (input.role === "driver") {
-    const minimumDriverAge = Math.max(
-      16,
-      Math.round(Number(input.minimumDriverAge || 21)),
-    );
-    if (
-      profile.driverAge == null ||
-      profile.driverAge < minimumDriverAge ||
-      profile.driverAge > 100
-    ) {
-      issues.push(
-        createIssue({
-          code: "DRIVER_AGE_INVALID",
-          message: `Driver age must be at least ${minimumDriverAge}.`,
-          travelerProfileId: profile.id,
-          field: "driverAge",
-          checkoutItemKey: input.checkoutItemKey,
-          role: input.role,
-          groupId: input.groupId,
-        }),
-      );
-    }
-
-    if (profile.documentType && profile.documentType !== "drivers_license") {
-      issues.push(
-        createIssue({
-          code: "DOCUMENT_REQUIRED",
-          message: "Driver assignments require a driver's license document type.",
-          travelerProfileId: profile.id,
-          field: "documentType",
-          checkoutItemKey: input.checkoutItemKey,
-          role: input.role,
-          groupId: input.groupId,
-        }),
-      );
-    }
   }
 
   return issues;

@@ -23,18 +23,9 @@ const scoreSavedTraveler = (
 
   if (traveler.email || traveler.phone) {
     score += 10;
-    if (
-      roles.has("primary_contact") ||
-      roles.has("guest") ||
-      roles.has("driver")
-    ) {
+    if (roles.has("primary_contact")) {
       reasons.push("Includes reusable contact details");
     }
-  }
-
-  if (traveler.driverAge != null && roles.has("driver")) {
-    score += 20;
-    reasons.push("Includes driver details");
   }
 
   if (

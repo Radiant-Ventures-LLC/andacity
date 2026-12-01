@@ -65,17 +65,14 @@ export const fromCheckoutState = (input: {
     const hasTravelerAssignmentMismatch = travelerIssues.some(
       (issue) =>
         issue.code === "PASSENGER_COUNT_MISMATCH" ||
-        issue.code === "TRAVELER_ASSIGNMENT_MISSING" ||
-        issue.code === "MISSING_PRIMARY_GUEST" ||
-        issue.code === "MISSING_PRIMARY_DRIVER",
+        issue.code === "TRAVELER_ASSIGNMENT_MISSING",
     );
     const hasTravelerInvalid = travelerIssues.some(
       (issue) =>
         issue.code === "INVALID_DATE_OF_BIRTH" ||
         issue.code === "INVALID_EMAIL" ||
         issue.code === "INVALID_PHONE" ||
-        issue.code === "DOCUMENT_EXPIRED" ||
-        issue.code === "DRIVER_AGE_INVALID",
+        issue.code === "DOCUMENT_EXPIRED",
     );
     const hasTravelerIncomplete = travelerIssues.some(
       (issue) =>

@@ -3,10 +3,6 @@ import { Client } from 'pg'
 
 const DEFAULT_DATABASE_URL = 'postgresql://andacity:andacity@localhost:5432/andacity'
 const DEFAULT_DB_SCHEMA = 'andacity_app'
-const HOTEL_SMOKE_CHECK_IN = '2026-04-01'
-const HOTEL_SMOKE_CHECK_OUT = '2026-04-03'
-const CAR_SMOKE_PICKUP = '2026-04-01T10-00'
-const CAR_SMOKE_DROPOFF = '2026-04-03T10-00'
 
 const resolveDbSchema = () => {
   const value = String(process.env.DB_SCHEMA || DEFAULT_DB_SCHEMA)
@@ -34,15 +30,6 @@ const log = (message) => {
   process.stdout.write(`${message}\n`)
 }
 
-const normalizeToken = (value, fallback) => {
-  const text = String(value || '')
-    .trim()
-    .replace(/[^A-Za-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-
-  return text ? text.toLowerCase() : fallback
-}
-
 const normalizeCarrierToken = (value, fallback) => {
   const text = String(value || '')
     .trim()
@@ -51,12 +38,6 @@ const normalizeCarrierToken = (value, fallback) => {
 
   return text || fallback
 }
-
-const buildHotelInventoryId = (inventory) =>
-  `hotel:${inventory.id}:${inventory.startDate}:${inventory.endDate}:${normalizeToken(inventory.roomType, 'smoke-room')}:${inventory.occupancy}`
-
-const buildCarInventoryId = (inventory) =>
-  `car:${inventory.id}:${CAR_SMOKE_PICKUP}:${CAR_SMOKE_DROPOFF}:${normalizeToken(inventory.vehicleClass, 'economy')}`
 
 const buildFlightInventoryId = (inventory) =>
   `flight:${inventory.carrier}:${inventory.flightNumber}:${inventory.startDate}:${inventory.originCode}:${inventory.destinationCode}`
@@ -86,45 +67,6 @@ const queryOne = async (text, params = []) => {
 const queryRows = async (text, params = []) => {
   const result = await client.query(text, params)
   return result.rows
-}
-
-const findHotelInventory = async () => {
-  return queryOne(
-    `
-      select
-        h.id,
-        h.city_id as "startCityId",
-        h.city_id as "endCityId",
-        h.from_nightly_cents as "snapshotPriceCents",
-        h.currency_code as "snapshotCurrencyCode",
-        h.name as title,
-        c.name as "cityName"
-      from ${tableName('hotels')} h
-      inner join ${tableName('cities')} c on c.id = h.city_id
-      order by h.id
-      limit 1
-    `,
-  )
-}
-
-const findCarInventory = async () => {
-  return queryOne(
-    `
-      select
-        ci.id,
-        ci.city_id as "startCityId",
-        ci.city_id as "endCityId",
-        ci.from_daily_cents as "snapshotPriceCents",
-        ci.currency_code as "snapshotCurrencyCode",
-        cp.name as title,
-        c.name as "cityName"
-      from ${tableName('car_inventory')} ci
-      inner join ${tableName('car_providers')} cp on cp.id = ci.provider_id
-      inner join ${tableName('cities')} c on c.id = ci.city_id
-      order by ci.id
-      limit 1
-    `,
-  )
 }
 
 const findFlightInventory = async () => {
@@ -212,9 +154,7 @@ const insertTripItem = async (tripId, itemType, inventory) => {
         item_type,
         inventory_id,
         position,
-        hotel_id,
         flight_itinerary_id,
-        car_inventory_id,
         start_city_id,
         end_city_id,
         start_date,
@@ -240,10 +180,8 @@ const insertTripItem = async (tripId, itemType, inventory) => {
         $11,
         $12,
         $13,
-        $14,
-        $15,
-        $16::text[],
-        $17::jsonb
+        $14::text[],
+        $15::jsonb
       )
       returning id, snapshot_price_cents as "snapshotPriceCents", snapshot_currency_code as "snapshotCurrencyCode"
     `,
@@ -252,9 +190,7 @@ const insertTripItem = async (tripId, itemType, inventory) => {
       itemType,
       inventory.inventoryId,
       inventory.position,
-      itemType === 'hotel' ? inventory.id : null,
-      itemType === 'flight' ? inventory.id : null,
-      itemType === 'car' ? inventory.id : null,
+      inventory.id,
       inventory.startCityId,
       inventory.endCityId,
       inventory.startDate,
@@ -318,19 +254,9 @@ const verifyTripDetailJoin = async (tripId, expectedIds) => {
         ti.snapshot_price_cents,
         ti.snapshot_currency_code,
         ti.snapshot_timestamp,
-        case
-          when ti.item_type = 'hotel' then h.from_nightly_cents
-          when ti.item_type = 'car' then ci.from_daily_cents
-          else coalesce(ff.price_cents, fi.base_price_cents)
-        end as current_price_cents,
-        case
-          when ti.item_type = 'hotel' then h.currency_code
-          when ti.item_type = 'car' then ci.currency_code
-          else coalesce(ff.currency_code, fi.currency_code)
-        end as current_currency_code
+        coalesce(ff.price_cents, fi.base_price_cents) as current_price_cents,
+        coalesce(ff.currency_code, fi.currency_code) as current_currency_code
       from ${tableName('trip_items')} ti
-      left join ${tableName('hotels')} h on h.id = ti.hotel_id
-      left join ${tableName('car_inventory')} ci on ci.id = ti.car_inventory_id
       left join ${tableName('flight_itineraries')} fi on fi.id = ti.flight_itinerary_id
       left join ${tableName('flight_fares')} ff
         on ff.itinerary_id = fi.id
@@ -378,49 +304,6 @@ const verifySnapshotImmutability = async (itemId) => {
 const buildInventoryCandidates = async () => {
   const candidates = []
 
-  const hotel = await findHotelInventory()
-  if (hotel) {
-    const candidate = {
-      itemType: 'hotel',
-      position: candidates.length,
-      id: Number(hotel.id),
-      startCityId: Number(hotel.startCityId),
-      endCityId: Number(hotel.endCityId),
-      snapshotPriceCents: Number(hotel.snapshotPriceCents),
-      snapshotCurrencyCode: String(hotel.snapshotCurrencyCode),
-      title: String(hotel.title),
-      subtitle: String(hotel.cityName),
-      startDate: HOTEL_SMOKE_CHECK_IN,
-      endDate: HOTEL_SMOKE_CHECK_OUT,
-      roomType: 'smoke-room',
-      occupancy: 2,
-      meta: ['Smoke', 'Hotel'],
-    }
-    candidate.inventoryId = buildHotelInventoryId(candidate)
-    candidates.push(candidate)
-  }
-
-  const car = await findCarInventory()
-  if (car) {
-    const candidate = {
-      itemType: 'car',
-      position: candidates.length,
-      id: Number(car.id),
-      startCityId: Number(car.startCityId),
-      endCityId: Number(car.endCityId),
-      snapshotPriceCents: Number(car.snapshotPriceCents),
-      snapshotCurrencyCode: String(car.snapshotCurrencyCode),
-      title: String(car.title),
-      subtitle: String(car.cityName),
-      startDate: CAR_SMOKE_PICKUP.slice(0, 10),
-      endDate: CAR_SMOKE_DROPOFF.slice(0, 10),
-      vehicleClass: 'economy',
-      meta: ['Smoke', 'Car'],
-    }
-    candidate.inventoryId = buildCarInventoryId(candidate)
-    candidates.push(candidate)
-  }
-
   const flight = await findFlightInventory()
   if (flight) {
     const candidate = {
@@ -445,7 +328,7 @@ const buildInventoryCandidates = async () => {
     candidates.push(candidate)
   }
 
-  assert(candidates.length > 0, 'no hotel, car, or flight inventory is available for the trip pricing smoke test')
+  assert(candidates.length > 0, 'no seeded flight inventory is available for the trip pricing smoke test')
 
   return candidates
 }

@@ -39,78 +39,50 @@ const buildCheckoutSession = (
     items: [
       {
         tripItemId: 101,
-        itemType: "hotel",
-        vertical: "hotel",
+        itemType: "flight",
+        vertical: "flight",
         entityId: 801,
         bookableEntityId: 802,
         inventory: {
-          inventoryId: "hotel:ace-palm",
+          inventoryId: "flight:aus-dal",
           providerInventoryId: 801,
-          hotelAvailabilitySnapshotId: 91,
           availability: null,
           bookableEntity: {
-            inventoryId: "hotel:ace-palm",
-            vertical: "hotel",
-            provider: "hotelbeds",
-            title: "Ace Palm Hotel",
-            subtitle: "Deluxe king room",
+            inventoryId: "flight:aus-dal",
+            vertical: "flight",
+            provider: "duffel",
+            title: "Austin to Dallas",
+            subtitle: "SkyJet 118",
             imageUrl: null,
             href: null,
             snapshotTimestamp: "2026-03-18T16:00:00.000Z",
             price: { amountCents: 25000, currency: "USD" },
             bookingContext: {
-              hotelId: "ace-palm",
-              checkInDate: "2026-04-10",
-              checkOutDate: "2026-04-14",
-              roomType: "Deluxe king room",
-              occupancy: 2,
+              carrier: "SkyJet",
+              flightNumber: "118",
+              origin: "AUS",
+              destination: "DAL",
+              departDate: "2026-04-10",
             },
             payload: {
               source: "trip_item",
               priceSource: "snapshot",
               providerInventoryId: 801,
-              hotelSlug: "ace-palm",
-              propertySummary: {
-                brandName: null,
-                propertyType: "hotel",
-                cityName: "Austin",
-                neighborhood: "South Congress",
-                addressLine: "123 Congress Ave",
-                stars: 4,
-                rating: 4.7,
-                reviewCount: 1240,
-                checkInTime: null,
-                checkOutTime: null,
-                summary: null,
-                amenities: [],
-                notes: [],
-              },
-              roomSummary: {
-                roomName: "Deluxe king room",
-                beds: "1 king bed",
-                sizeSqft: 320,
-                sleeps: 2,
-                features: [],
-                badges: [],
-              },
-              priceSummary: {
-                nightlyBaseCents: 5000,
-                totalBaseCents: 20000,
-                taxesCents: 3000,
-                mandatoryFeesCents: 2000,
-                totalPriceCents: 25000,
-                nights: 4,
-              },
+              cabinClass: "economy",
+              fareCode: "main",
+              departureAt: "2026-04-10T13:00:00.000Z",
+              arrivalAt: "2026-04-10T14:05:00.000Z",
+              itineraryType: "one-way",
             },
           },
-          providerMetadata: { provider: "hotelbeds" },
+          providerMetadata: { provider: "duffel" },
         },
-        title: "Ace Palm Hotel",
-        subtitle: "Deluxe king room",
+        title: "Austin to Dallas",
+        subtitle: "SkyJet 118",
         imageUrl: null,
-        meta: ["4 nights", "2 guests"],
+        meta: ["Economy"],
         startDate: "2026-04-10",
-        endDate: "2026-04-14",
+        endDate: "2026-04-10",
         snapshotTimestamp: "2026-03-18T16:00:00.000Z",
         pricing: {
           currencyCode: "USD",
@@ -129,7 +101,6 @@ const buildCheckoutSession = (
         inventory: {
           inventoryId: "flight:dal-den",
           providerInventoryId: 901,
-          hotelAvailabilitySnapshotId: null,
           availability: null,
           bookableEntity: {
             inventoryId: "flight:dal-den",
@@ -245,16 +216,16 @@ const buildBookingRun = (
     summary: null,
     itemExecutions: [
       {
-        id: "bix_hotel",
+        id: "bix_outbound",
         bookingRunId: "brn_test",
-        checkoutItemKey: "trip-item:101:hotel:ace-palm",
+        checkoutItemKey: "trip-item:101:flight:aus-dal",
         tripItemId: 101,
-        title: "Ace Palm Hotel",
-        vertical: "hotel",
-        provider: "hotelbeds",
+        title: "Austin to Dallas",
+        vertical: "flight",
+        provider: "duffel",
         status: "succeeded",
-        providerBookingReference: "HB-123",
-        providerConfirmationCode: "ACEPALM",
+        providerBookingReference: "DF-123",
+        providerConfirmationCode: "SKY118",
         requestSnapshotJson: null,
         responseSnapshotJson: null,
         errorCode: null,
@@ -265,7 +236,7 @@ const buildBookingRun = (
         updatedAt: "2026-03-18T16:12:00.000Z",
       },
       {
-        id: "bix_flight",
+        id: "bix_onward",
         bookingRunId: "brn_test",
         checkoutItemKey: "trip-item:202:flight:dal-den",
         tripItemId: 202,
@@ -316,7 +287,7 @@ const buildConfirmation = (
       failedItemCount: 1,
       requiresManualReviewCount: 0,
       unresolvedItemCount: 1,
-      confirmedItemTitles: ["Ace Palm Hotel"],
+      confirmedItemTitles: ["Austin to Dallas"],
       unresolvedItemTitles: ["Dallas to Denver"],
       currency: "USD",
       totalAmountCents: 43000,
@@ -330,31 +301,31 @@ const buildConfirmation = (
     updatedAt: "2026-03-18T16:15:00.000Z",
     items: [
       {
-        id: "cfi_hotel",
+        id: "cfi_outbound",
         confirmationId: "cnf_test",
-        bookingItemExecutionId: "bix_hotel",
-        checkoutItemKey: "trip-item:101:hotel:ace-palm",
-        vertical: "hotel",
+        bookingItemExecutionId: "bix_outbound",
+        checkoutItemKey: "trip-item:101:flight:aus-dal",
+        vertical: "flight",
         status: "confirmed",
-        title: "Ace Palm Hotel",
-        subtitle: "Deluxe king room",
-        startAt: "2026-04-10T00:00:00.000Z",
-        endAt: "2026-04-14T00:00:00.000Z",
-        locationSummary: "Austin · South Congress · 123 Congress Ave",
-        provider: "hotelbeds",
-        providerBookingReference: "HB-123",
-        providerConfirmationCode: "ACEPALM",
+        title: "Austin to Dallas",
+        subtitle: "SkyJet 118",
+        startAt: "2026-04-10T13:00:00.000Z",
+        endAt: "2026-04-10T14:05:00.000Z",
+        locationSummary: "AUS to DAL",
+        provider: "duffel",
+        providerBookingReference: "DF-123",
+        providerConfirmationCode: "SKY118",
         detailsJson: {
           tripItemId: 101,
-          inventoryId: "hotel:ace-palm",
+          inventoryId: "flight:aus-dal",
         },
         createdAt: "2026-03-18T16:12:00.000Z",
         updatedAt: "2026-03-18T16:12:00.000Z",
       },
       {
-        id: "cfi_flight",
+        id: "cfi_onward",
         confirmationId: "cnf_test",
-        bookingItemExecutionId: "bix_flight",
+        bookingItemExecutionId: "bix_onward",
         checkoutItemKey: "trip-item:202:flight:dal-den",
         vertical: "flight",
         status: "failed",
@@ -404,13 +375,13 @@ test("maps a partial confirmation into a durable itinerary payload with itemized
   assert.equal(mapped.itinerary.publicRef, "ITN-ABCDE-23456");
   assert.equal(mapped.itinerary.status, "partial");
   assert.equal(mapped.items.length, 2);
-  assert.equal(mapped.items[0]?.confirmationItemId, "cfi_hotel");
-  assert.equal(mapped.items[1]?.confirmationItemId, "cfi_flight");
+  assert.equal(mapped.items[0]?.confirmationItemId, "cfi_outbound");
+  assert.equal(mapped.items[1]?.confirmationItemId, "cfi_onward");
   assert.equal(mapped.items[1]?.status, "failed");
   assert.equal(mapped.items[0]?.canonicalEntityId, 801);
   assert.equal(mapped.items[0]?.canonicalBookableEntityId, 802);
-  assert.equal(mapped.items[0]?.canonicalInventoryId, "hotel:ace-palm");
-  assert.equal(mapped.items[0]?.providerConfirmationCode, "ACEPALM");
+  assert.equal(mapped.items[0]?.canonicalInventoryId, "flight:aus-dal");
+  assert.equal(mapped.items[0]?.providerConfirmationCode, "SKY118");
   assert.equal(mapped.itinerary.summaryJson?.itemCount, 2);
 });
 

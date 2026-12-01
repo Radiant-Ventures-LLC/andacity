@@ -1,8 +1,4 @@
-import type {
-  CarSearchRequest,
-  FlightSearchRequest,
-  HotelSearchRequest,
-} from "~/types/search";
+import type { FlightSearchRequest } from "~/types/search";
 
 export const ENTITY_RETURN_TO_QUERY_PARAM = "returnTo";
 export const ENTITY_MODIFY_SEARCH_QUERY_PARAM = "modifySearch";
@@ -89,52 +85,4 @@ export const buildFlightModifySearchHref = (
   }
 
   return withQuery("/flights", params);
-};
-
-export const buildHotelModifySearchHref = (
-  request: HotelSearchRequest,
-  currentPath: string,
-) => {
-  const currentUrl = toUrl(currentPath);
-  const params = new URLSearchParams();
-
-  params.set("checkIn", request.checkIn);
-  params.set("checkOut", request.checkOut);
-
-  for (const key of ["destination", "destinationLocationId", "guests"]) {
-    const value = String(currentUrl.searchParams.get(key) || "").trim();
-    if (value) {
-      params.set(key, value);
-    }
-  }
-
-  if (!params.get("destination")) {
-    params.set("destination", request.city);
-  }
-
-  return withQuery("/hotels", params);
-};
-
-export const buildCarModifySearchHref = (
-  request: CarSearchRequest,
-  currentPath: string,
-) => {
-  const currentUrl = toUrl(currentPath);
-  const params = new URLSearchParams();
-
-  params.set("pickupDate", request.pickupDate);
-  params.set("dropoffDate", request.dropoffDate);
-
-  for (const key of ["q", "pickupLocationId", "drivers"]) {
-    const value = String(currentUrl.searchParams.get(key) || "").trim();
-    if (value) {
-      params.set(key, value);
-    }
-  }
-
-  if (!params.get("q")) {
-    params.set("q", request.airport);
-  }
-
-  return withQuery("/car-rentals", params);
 };

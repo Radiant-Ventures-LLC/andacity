@@ -2,21 +2,13 @@ import { parseInventoryId, type ParsedInventoryId } from '~/lib/inventory/invent
 import type { TripItemType } from '~/types/trips/trip'
 
 const SNAPSHOT_METADATA_PREVIEW_KEYS = [
-  'previewAvailabilityEnd',
-  'previewAvailabilityStart',
-  'previewBlockedWeekdays',
   'previewCurrentPriceCents',
   'previewCurrentCurrencyCode',
-  'previewDropoffLabel',
   'previewFlightArrivalAt',
   'previewFlightDepartureAt',
   'previewFlightItineraryType',
   'previewFlightSeatsRemaining',
   'previewFlightServiceDate',
-  'previewLocationName',
-  'previewLocationType',
-  'previewMaxDays',
-  'previewMinDays',
 ] as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -78,30 +70,6 @@ export const normalizeTripItemSnapshotTimestamp = (value: Date | string | null |
 }
 
 const buildInventoryMetadata = (parsed: ParsedInventoryId): Record<string, unknown> => {
-  if (parsed.vertical === 'hotel') {
-    return {
-      hotelId: parsed.hotelId,
-      provider: parsed.provider,
-      providerOfferId: parsed.providerOfferId,
-      ratePlanId: parsed.ratePlanId,
-      boardType: parsed.boardType,
-      cancellationPolicy: parsed.cancellationPolicy,
-      roomType: parsed.roomType,
-      occupancy: parsed.occupancy,
-      checkInDate: parsed.checkInDate,
-      checkOutDate: parsed.checkOutDate,
-    }
-  }
-
-  if (parsed.vertical === 'car') {
-    return {
-      providerLocationId: parsed.providerLocationId,
-      vehicleClass: parsed.vehicleClass,
-      pickupDateTime: parsed.pickupDateTime,
-      dropoffDateTime: parsed.dropoffDateTime,
-    }
-  }
-
   return {
     carrier: parsed.carrier,
     flightNumber: parsed.flightNumber,

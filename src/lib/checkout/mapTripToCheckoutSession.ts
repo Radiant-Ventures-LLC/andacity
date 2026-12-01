@@ -22,11 +22,7 @@ const addNullableAmounts = (values: Array<number | null | undefined>) => {
   return present.reduce((sum, value) => sum + Math.round(value), 0)
 }
 
-const resolveEntityId = (item: TripItem) => {
-  if (item.itemType === 'hotel') return item.hotelId
-  if (item.itemType === 'flight') return item.flightItineraryId
-  return item.carInventoryId
-}
+const resolveEntityId = (item: TripItem) => item.flightItineraryId
 
 const resolveBookableEntity = (item: TripItem): BookableEntity | null => {
   const snapshotEntity = item.inventorySnapshot?.bookableEntity || item.bookableEntity
@@ -42,24 +38,11 @@ const resolveBookableEntity = (item: TripItem): BookableEntity | null => {
 }
 
 const toItemPricingSnapshot = (item: TripItem, entity: BookableEntity | null): CheckoutPricingSnapshot => {
-  const hotelSummary =
-    entity?.vertical === 'hotel' ? entity.payload.priceSummary || null : null
-  const carSummary = entity?.vertical === 'car' ? entity.payload.priceSummary || null : null
-
-  const baseAmountCents =
-    hotelSummary?.totalBaseCents ??
-    carSummary?.totalBaseCents ??
-    item.snapshotPriceCents
-  const taxesAmountCents =
-    hotelSummary?.taxesCents ?? carSummary?.taxesCents ?? null
-  const feesAmountCents =
-    hotelSummary?.mandatoryFeesCents ?? carSummary?.mandatoryFeesCents ?? null
-
   return {
     currencyCode: item.snapshotCurrencyCode || entity?.price.currency || null,
-    baseAmountCents,
-    taxesAmountCents,
-    feesAmountCents,
+    baseAmountCents: item.snapshotPriceCents,
+    taxesAmountCents: null,
+    feesAmountCents: null,
     totalAmountCents: item.snapshotPriceCents,
   }
 }
@@ -78,8 +61,6 @@ const toCheckoutItemSnapshot = (item: TripItem): CheckoutItemSnapshot => {
     inventory: {
       inventoryId: item.inventoryId,
       providerInventoryId: item.inventorySnapshot?.providerInventoryId ?? entityId,
-      hotelAvailabilitySnapshotId:
-        item.inventorySnapshot?.hotelAvailabilitySnapshotId ?? null,
       availability: item.inventorySnapshot?.availability ?? null,
       bookableEntity: entity,
       providerMetadata: entity ? buildBookingSessionProviderMetadata(entity) : null,

@@ -12,7 +12,7 @@ const engineModule: typeof import('./trip-assembly-engine.ts') = await import(
   new URL('./trip-assembly-engine.ts', import.meta.url).href
 )
 
-const { buildHotelInventoryId, buildCarInventoryId } = inventoryIdModule
+const { buildFlightInventoryId } = inventoryIdModule
 const {
   TRIP_ITEM_BOOKABLE_PRICE_SOURCE_KEY,
   TRIP_ITEM_BOOKABLE_SOURCE_KEY,
@@ -26,24 +26,27 @@ const {
 
 const NOW = '2026-03-16T18:30:00.000Z'
 
+const buildInventoryId = (flightNumber = '555') =>
+  buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber,
+    departDate: '2026-04-01',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
+  })
+
 const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
   id: 1,
   tripId: 7,
-  itemType: 'hotel',
-  inventoryId: buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'king-room',
-    occupancy: 2,
-  }),
+  itemType: 'flight',
+  inventoryId: buildInventoryId(),
   bookingSessionId: null,
   position: 0,
   locked: false,
-  title: 'Ace Hotel',
-  subtitle: 'Downtown',
+  title: 'Delta 555',
+  subtitle: 'New York → Los Angeles',
   startDate: '2026-04-01',
-  endDate: '2026-04-05',
+  endDate: '2026-04-01',
   snapshotPriceCents: 84900,
   snapshotCurrencyCode: 'USD',
   snapshotTimestamp: NOW,
@@ -58,16 +61,10 @@ const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
   availabilityExpiresAt: null,
   revalidation: {
     itemId: 1,
-    inventoryId: buildHotelInventoryId({
-      hotelId: 555,
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'king-room',
-      occupancy: 2,
-    }),
+    inventoryId: buildInventoryId(),
     checkedAt: NOW,
     status: 'valid',
-    message: 'Ace Hotel still matches the saved inventory snapshot.',
+    message: 'Delta 555 still matches the saved inventory snapshot.',
     currentPriceCents: null,
     currentCurrencyCode: null,
     snapshotPriceCents: 84900,
@@ -77,16 +74,12 @@ const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
     issues: [],
   },
   bookableEntity: null,
-  imageUrl: '/img/hotel.jpg',
+  imageUrl: null,
   meta: [],
   issues: [],
   startCityName: null,
   endCityName: null,
-  liveCarLocationType: null,
-  liveCarLocationName: null,
-  hotelId: 555,
-  flightItineraryId: null,
-  carInventoryId: null,
+  flightItineraryId: 555,
   liveFlightServiceDate: null,
   liveFlightDepartureAt: null,
   liveFlightArrivalAt: null,
@@ -160,90 +153,66 @@ const buildTripDetails = (overrides: Partial<TripDetails> = {}): TripDetails => 
     },
     issues: [],
   },
-  bundling: {
-    generatedAt: NOW,
-    gaps: [],
-    suggestions: [],
-  },
   items: [],
   ...overrides,
 })
 
-const buildHotelEntity = (overrides: Partial<BookableEntity> = {}): BookableEntity =>
-  ({
-    inventoryId: buildHotelInventoryId({
-      hotelId: 555,
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'king-room',
-      occupancy: 2,
-    }),
-    vertical: 'hotel',
-    provider: 'booking.com',
-    title: 'Ace Hotel',
-    subtitle: 'Downtown',
-    imageUrl: '/img/hotel.jpg',
-    href: '/hotels/ace-hotel',
-    snapshotTimestamp: NOW,
-    price: {
-      amountCents: 84900,
-      currency: 'USD',
-    },
-    bookingContext: {
-      hotelId: '555',
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'king-room',
-      occupancy: 2,
-    },
-    payload: {
-      source: 'search',
-      priceSource: 'live',
-      providerInventoryId: 555,
-      hotelSlug: 'ace-hotel',
-      ratePlanId: 'flex-king',
-      ratePlan: 'Flexible',
-      boardType: 'breakfast',
-      cancellationPolicy: 'free-cancel',
-    },
-    ...overrides,
-  }) as BookableEntity
+const buildFlightEntity = (overrides: Partial<BookableEntity> = {}): BookableEntity => ({
+  inventoryId: buildInventoryId(),
+  vertical: 'flight',
+  provider: 'delta',
+  title: 'Delta 555',
+  subtitle: 'New York → Los Angeles',
+  imageUrl: null,
+  href: '/flights/search/JFK/LAX/2026-04-01',
+  snapshotTimestamp: NOW,
+  price: {
+    amountCents: 84900,
+    currency: 'USD',
+  },
+  bookingContext: {
+    carrier: 'DL',
+    flightNumber: '555',
+    origin: 'JFK',
+    destination: 'LAX',
+    departDate: '2026-04-01',
+  },
+  payload: {
+    source: 'search',
+    priceSource: 'live',
+    providerInventoryId: 555,
+    cabinClass: 'economy',
+    fareCode: 'standard',
+    itineraryType: 'one-way',
+  },
+  ...overrides,
+})
 
-const buildCarEntity = (overrides: Partial<BookableEntity> = {}): BookableEntity =>
-  ({
-    inventoryId: buildCarInventoryId({
-      providerLocationId: 'phx-airport',
-      pickupDateTime: '2026-04-01T10:00',
-      dropoffDateTime: '2026-04-05T10:00',
-      vehicleClass: 'suv',
-    }),
-    vertical: 'car',
-    provider: 'hertz',
-    title: 'Hertz SUV',
-    subtitle: 'Phoenix Sky Harbor',
-    imageUrl: '/img/car.jpg',
-    href: '/car-rentals/hertz-phx',
-    snapshotTimestamp: NOW,
+const buildDisplayOnlyFlightEntity = (): BookableEntity =>
+  buildFlightEntity({
+    inventoryId: buildInventoryId('777'),
+    title: 'Delta 777',
     price: {
       amountCents: null,
       currency: null,
-      displayText: '$67/day',
+      displayText: '$67',
     },
     bookingContext: {
-      providerLocationId: 'phx-airport',
-      pickupDateTime: '2026-04-01T10:00',
-      dropoffDateTime: '2026-04-05T10:00',
-      vehicleClass: 'suv',
+      carrier: 'DL',
+      flightNumber: '777',
+      origin: 'JFK',
+      destination: 'LAX',
+      departDate: '2026-04-01',
     },
     payload: {
       source: 'saved_item',
       priceSource: 'display_only',
       providerInventoryId: null,
-      transmissionType: 'automatic',
-      assumedRentalWindow: true,
+      cabinClass: 'economy',
+      fareCode: null,
+      itineraryType: 'one-way',
     },
-    ...overrides,
-  }) as BookableEntity
+  })
 
 const buildBookingSession = (
   entity: BookableEntity,
@@ -273,41 +242,44 @@ const buildBookingSession = (
 })
 
 test('builds a trip item candidate from a canonical entity with session-scoped metadata', () => {
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
 
   const candidate = buildTripItemCandidateFromBookableEntity(entity, {
     priceQuote: {
       currency: 'USD',
       amount: 901,
     },
-    bookingSessionId: 'bks_hotel',
+    bookingSessionId: 'bks_flight',
     bookingSessionBinding: 'created',
     bookingSessionSource: 'inventory',
   })
 
-  assert.equal(candidate.itemType, 'hotel')
+  assert.equal(candidate.itemType, 'flight')
   assert.equal(candidate.inventoryId, entity.inventoryId)
   assert.equal(candidate.providerInventoryId, 555)
   assert.equal(candidate.startDate, '2026-04-01')
-  assert.equal(candidate.endDate, '2026-04-05')
+  assert.equal(candidate.endDate, '2026-04-01')
   assert.equal(candidate.priceCents, 90100)
   assert.equal(candidate.currencyCode, 'USD')
-  assert.deepEqual(candidate.meta, ['king-room', 'Flexible', 'breakfast'])
-  assert.equal(candidate.metadata?.[TRIP_ITEM_BOOKING_SESSION_ID_KEY], 'bks_hotel')
+  assert.deepEqual(candidate.meta, ['One Way', 'Economy'])
+  assert.equal(candidate.metadata?.[TRIP_ITEM_BOOKING_SESSION_ID_KEY], 'bks_flight')
   assert.equal(candidate.metadata?.[TRIP_ITEM_BOOKING_SESSION_BINDING_KEY], 'created')
   assert.equal(candidate.metadata?.[TRIP_ITEM_BOOKING_SESSION_SOURCE_KEY], 'inventory')
   assert.equal(candidate.metadata?.[TRIP_ITEM_BOOKABLE_SOURCE_KEY], 'search')
   assert.equal(candidate.metadata?.[TRIP_ITEM_BOOKABLE_PRICE_SOURCE_KEY], 'live')
   assert.equal(candidate.metadata?.providerInventoryId, 555)
-  assert.equal(candidate.metadata?.provider, 'booking.com')
-  assert.equal(candidate.metadata?.href, '/hotels/ace-hotel')
+  assert.equal(candidate.metadata?.provider, 'delta')
+  assert.equal(candidate.metadata?.href, '/flights/search/JFK/LAX/2026-04-01')
+  assert.equal(candidate.metadata?.carrier, 'DL')
+  assert.equal(candidate.metadata?.cabinClass, 'economy')
+  assert.equal(candidate.metadata?.fareCode, 'standard')
 })
 
 test('adds a canonical entity to a trip by attaching a matching active booking session', async () => {
   const currentTrip = buildTripDetails({
     bookingSessionId: 'bks_active',
   })
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
   const session = buildBookingSession(entity, {
     sessionId: 'bks_active',
     price: {
@@ -357,7 +329,7 @@ test('adds a canonical entity to a trip by attaching a matching active booking s
 })
 
 test('returns the existing trip without creating a duplicate item for the same canonical inventory', async () => {
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
   const currentTrip = buildTripDetails({
     itemCount: 1,
     items: [
@@ -403,9 +375,9 @@ test('returns the existing trip without creating a duplicate item for the same c
 
 test('falls back to live inventory resolution when a canonical entity has no persisted snapshot price', async () => {
   const currentTrip = buildTripDetails()
-  const requestedEntity = buildCarEntity()
-  const resolvedEntity = {
-    ...buildCarEntity(),
+  const requestedEntity = buildDisplayOnlyFlightEntity()
+  const resolvedEntity: BookableEntity = {
+    ...requestedEntity,
     price: {
       amountCents: 6700,
       currency: 'USD',
@@ -414,17 +386,16 @@ test('falls back to live inventory resolution when a canonical entity has no per
       source: 'search',
       priceSource: 'live',
       providerInventoryId: 777,
-      transmissionType: 'automatic',
-      assumedRentalWindow: false,
+      cabinClass: 'economy',
+      fareCode: 'standard',
+      itineraryType: 'one-way',
     },
-  } as BookableEntity
+  }
   const session = buildBookingSession(resolvedEntity, {
-    sessionId: 'bks_car',
+    sessionId: 'bks_fallback',
     price: {
       currency: 'USD',
       amount: 67,
-      daily: 67,
-      days: 4,
     },
   })
 
@@ -432,7 +403,7 @@ test('falls back to live inventory resolution when a canonical entity has no per
   let capturedCandidate: TripItemCandidate | null = null
 
   const updatedTrip = buildTripDetails({
-    bookingSessionId: 'bks_car',
+    bookingSessionId: 'bks_fallback',
     itemCount: 1,
   })
 
@@ -469,7 +440,7 @@ test('falls back to live inventory resolution when a canonical entity has no per
   assert.ok(capturedCandidate)
   const storedSession = persistedSession as BookingSession
   const createdCandidate = capturedCandidate as TripItemCandidate
-  assert.equal(storedSession.sessionId, 'bks_car')
+  assert.equal(storedSession.sessionId, 'bks_fallback')
   assert.equal(createdCandidate.providerInventoryId, 777)
   assert.equal(createdCandidate.priceCents, 6700)
   assert.equal(createdCandidate.currencyCode, 'USD')

@@ -1,6 +1,6 @@
 import type { TripItemCandidate } from '~/types/trips/trip'
 
-export const SAVE_VERTICALS = ["hotels", "cars", "flights"] as const;
+export const SAVE_VERTICALS = ["flights"] as const;
 
 export type SavedVertical = (typeof SAVE_VERTICALS)[number];
 

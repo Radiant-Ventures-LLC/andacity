@@ -7,14 +7,6 @@ import {
   duffelFlightProviderAdapter,
   getConfiguredFlightInventorySource,
 } from '~/lib/providers/flight/duffel/duffelFlightProviderAdapter'
-import {
-  hotelProviderAdapter,
-} from '~/lib/providers/hotel/hotelProviderAdapter'
-import { HOTEL_PROVIDER_REGISTRY_ALIAS } from '~/lib/providers/hotel/constants'
-import {
-  carProviderAdapter,
-} from '~/lib/providers/car/carProviderAdapter'
-import { CAR_PROVIDER_REGISTRY_ALIAS } from '~/lib/providers/car/constants'
 
 const createProviderAliasAdapter = (
   provider: string,
@@ -78,22 +70,8 @@ export const flightVerticalAdapter = createProviderAliasAdapter(
       : seedFlightProviderAdapter,
 )
 
-export const hotelVerticalAdapter = createProviderAliasAdapter(
-  HOTEL_PROVIDER_REGISTRY_ALIAS,
-  hotelProviderAdapter,
-)
-
-export const carVerticalAdapter = createProviderAliasAdapter(
-  CAR_PROVIDER_REGISTRY_ALIAS,
-  carProviderAdapter,
-)
-
 export const DEFAULT_PROVIDER_ADAPTERS = [
   seedFlightProviderAdapter,
   duffelFlightProviderAdapter,
   flightVerticalAdapter,
-  hotelProviderAdapter,
-  hotelVerticalAdapter,
-  carProviderAdapter,
-  carVerticalAdapter,
 ] as const

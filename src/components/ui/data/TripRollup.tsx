@@ -1,20 +1,15 @@
 /**
  * CLAUDE-UI-051 — Trip roll-up bar (consumes `--ui-*`).
  *
- * Makes the four verticals read as one budget rather than four unrelated
- * purchases. The all-in total is the anchor; the per-vertical lines are
+ * Makes the items on a trip read as one budget rather than unrelated
+ * purchases. The all-in total is the anchor; the per-item lines are
  * subordinate; taxes and fees are a *line*, never a footnote.
  *
  * Why fees are surfaced here rather than at checkout: "extra costs too
  * high" is the single most-cited cause of checkout abandonment in
- * published e-commerce research, and since 12 May 2025 the FTC's Rule on
- * Unfair or Deceptive Fees (16 CFR Part 464) has required short-term
- * lodging to display the total inclusive of mandatory fees *more
- * prominently than any other price*. Note the rule covers lodging only —
- * air, car and cruise are outside it — so on a multi-vertical trip the
- * stay line is regulated and the others are a voluntary standard we hold
- * ourselves to. Keep them consistent; a trip total that silently mixes
- * all-in and not-all-in components is worse than no total.
+ * published e-commerce research. Keep the lines consistent; a trip total
+ * that silently mixes all-in and not-all-in components is worse than no
+ * total.
  */
 
 export type RollupLine = {
@@ -44,7 +39,7 @@ export const TripRollup = (props: TripRollupProps) => (
     style="background:var(--ui-surface-muted);border:1px solid var(--ui-border);border-radius:var(--ui-radius)"
   >
     <div class="flex flex-wrap items-stretch gap-y-4 p-4">
-      {/* Per-vertical lines */}
+      {/* Per-item lines */}
       <ul class="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-3" role="list">
         {props.lines.map((line) => (
           <li key={line.label} class="min-w-[5.5rem]">

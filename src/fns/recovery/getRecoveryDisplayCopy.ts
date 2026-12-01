@@ -53,8 +53,7 @@ export const getRecoveryDisplayCopy = (input: {
       return {
         severity: "warning",
         title: "Your trip is still empty",
-        message:
-          "Add at least one saved flight, stay, or car before starting checkout.",
+        message: "Add at least one saved flight before starting checkout.",
         isTerminal: false,
       };
     case "TRIP_NOT_FOUND":

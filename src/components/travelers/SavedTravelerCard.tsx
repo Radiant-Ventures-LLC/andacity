@@ -90,7 +90,6 @@ export const SavedTravelerCard = component$(
             <p>Date of birth: {traveler.dateOfBirth || "Not set"}</p>
             <p>Nationality: {traveler.nationality || "Not set"}</p>
             <p>Document: {traveler.documentType || "Not set"}</p>
-            <p>Driver age: {traveler.driverAge ?? "Not set"}</p>
           </div>
 
           <SavedTravelerForm

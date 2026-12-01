@@ -31,8 +31,6 @@ type HeroOverlayVariant =
   | "base"
   | "strong"
   | "flights"
-  | "hotels"
-  | "cars"
   | "explore-default"
   | "explore-guided"
   | "explore-beach"

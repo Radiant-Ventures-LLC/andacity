@@ -9,8 +9,6 @@ import type { BookableEntityPageLoadResult } from "~/types/bookable-entity-route
 
 const SINGULAR_LABELS = {
   flight: "flight",
-  hotel: "hotel",
-  car: "car rental",
 } as const;
 
 const toText = (value: unknown) => {
@@ -380,9 +378,8 @@ export const BookableEntityPage = component$(
                 Framework boundary
               </h2>
               <p class="mt-3 text-sm leading-6 text-[color:var(--color-text-muted)]">
-                This shared shell handles routing, resolution, and cross-vertical
-                state treatment. Flight, hotel, and car detail UIs build on top
-                of it.
+                This shared shell handles routing, resolution, and state
+                treatment. The flight detail UI builds on top of it.
               </p>
               <div class="mt-5 grid gap-3">
                 <a

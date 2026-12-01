@@ -15,9 +15,7 @@ import { PageShell } from "~/components/ui/PageShell";
 import { HeroSection } from "~/components/ui/HeroSection";
 import { SearchPanel } from "~/components/ui/SearchPanel";
 import { ResponsiveSection } from "~/components/ui/ResponsiveSection";
-import { HotelCard } from "~/components/ui/HotelCard";
 import { FlightCard } from "~/components/ui/FlightCard";
-import { CarCard } from "~/components/ui/CarCard";
 import { DestinationCard } from "~/components/ui/DestinationCard";
 import { TrustStrip } from "~/components/ui/TrustStrip";
 import { FilterRail } from "~/components/ui/FilterRail";
@@ -28,16 +26,6 @@ import { SkeletonResults } from "~/components/ui/Skeleton";
 import { Button } from "~/components/ui/Button";
 
 /* ---- sample data -------------------------------------------------- */
-const HOTEL = {
-  name: "Memmo Alfama",
-  area: "Alfama",
-  rating: 9.4,
-  reviewCount: 1204,
-  stars: 5,
-  priceTotal: "$612",
-  priceQualifier: "Total · 3 nights",
-  badges: ["Free cancellation", "Breakfast"],
-};
 const FLIGHT = {
   airline: "TAP Air",
   duration: "6h 40m",
@@ -48,11 +36,15 @@ const FLIGHT = {
   arriveCode: "LIS",
   price: "$486",
 };
-const CAR = {
-  name: "Intermediate SUV",
-  spec: "Auto · 5 seats",
-  pickup: "LIS Airport",
-  pricePerDay: "$41",
+const FLIGHT_ALT = {
+  airline: "United",
+  duration: "9h 15m",
+  stops: "1 stop",
+  departTime: "17:45",
+  departCode: "EWR",
+  arriveTime: "08:00",
+  arriveCode: "LIS",
+  price: "$431",
 };
 const DEST = { name: "Lisbon", meta: "From $480 · 6h flights", tag: "Trending" };
 const SEARCH_FIELDS = [
@@ -64,9 +56,9 @@ const FILTER_GROUPS = [
   {
     title: "Popular",
     options: [
-      { label: "Free cancellation", count: 182, checked: true },
-      { label: "4+ stars", count: 96 },
-      { label: "Breakfast included", count: 64 },
+      { label: "Nonstop", count: 182, checked: true },
+      { label: "1 stop", count: 96 },
+      { label: "Carry-on included", count: 64 },
     ],
   },
 ];
@@ -83,9 +75,8 @@ const PreviewHeader = component$((props: { mode: ThemeMode }) => (
       </span>
       <nav class="hidden gap-4 text-[13px] md:flex" style="color:var(--ui-text-muted)">
         <span>Flights</span>
-        <span>Hotels</span>
-        <span>Cars</span>
         <span>Explore</span>
+        <span>Destinations</span>
       </nav>
     </div>
     <div class="flex items-center gap-2">
@@ -104,10 +95,10 @@ const PreviewCta = component$(() => (
     <div class="absolute inset-0" style="background-image:var(--ui-hero-scrim)" />
     <div class="relative">
       <h3 class="text-xl font-bold text-white md:text-2xl" style="font-family:'Lexend Variable',var(--system-font-family)">
-        One trip, fully planned.
+        Keep your flights in one trip.
       </h3>
       <p class="mx-auto mt-1 max-w-[40ch] text-sm text-white/85">
-        Save flights, stays, and cars to a single itinerary.
+        Save flights to a single itinerary.
       </p>
       <div class="mt-4 flex justify-center">
         <button
@@ -136,7 +127,7 @@ const PreviewFooter = component$(() => (
       <div class="flex gap-10 text-[12px]" style="color:var(--ui-text-muted)">
         <div>
           <div class="font-bold" style="color:var(--ui-text)">Product</div>
-          <ul class="mt-1.5 space-y-1"><li>Flights</li><li>Hotels</li><li>Cars</li></ul>
+          <ul class="mt-1.5 space-y-1"><li>Flights</li><li>Trips</li></ul>
         </div>
         <div>
           <div class="font-bold" style="color:var(--ui-text)">Explore</div>
@@ -169,7 +160,7 @@ const PreviewMobile = component$(() => (
         </div>
       </div>
       <div class="p-3">
-        <HotelCard model={HOTEL} />
+        <FlightCard model={FLIGHT} />
       </div>
     </div>
   </div>
@@ -181,9 +172,9 @@ const Composition = component$((props: { mode: ThemeMode }) => (
     <PreviewHeader mode={props.mode} />
 
     <HeroSection
-      eyebrow="Plan the whole trip"
-      title="Calm confidence for the whole trip"
-      subtitle="Flights, stays, and cars in one place — with the clarity of a great booking tool and the feel of a great trip."
+      eyebrow="Search flights"
+      title="Find your flight"
+      subtitle="Search and compare flights with clear total prices."
     >
       <SearchPanel fields={SEARCH_FIELDS} actionLabel="Search" />
     </HeroSection>
@@ -193,16 +184,15 @@ const Composition = component$((props: { mode: ThemeMode }) => (
         <div q:slot="action">
           <Button variant="ghost" size="sm" label="View all" />
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <HotelCard model={HOTEL} />
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FlightCard model={FLIGHT} />
-          <CarCard model={CAR} />
+          <FlightCard model={FLIGHT_ALT} />
           <DestinationCard model={DEST} />
         </div>
         <div class="mt-4">
           <TrustStrip
             items={[
-              { label: "Free cancellation" },
+              { label: "Clear fare rules" },
               { label: "Total price, no hidden fees" },
               { label: "24/7 support" },
             ]}
@@ -212,37 +202,37 @@ const Composition = component$((props: { mode: ThemeMode }) => (
 
       <ResponsiveSection eyebrow="Results" title="Results + filters" container={false}>
         <div class="grid gap-3 lg:grid-cols-[220px_1fr]">
-          <FilterRail groups={FILTER_GROUPS} priceLabel="Price / night" priceFill={0.62} />
+          <FilterRail groups={FILTER_GROUPS} priceLabel="Price" priceFill={0.62} />
           <div class="flex flex-col gap-3">
             <ResultToolbar
-              resultCount="312 stays"
+              resultCount="312 flights"
               sortLabel="Best value"
-              activeChips={["Free cancellation", "4+ stars"]}
+              activeChips={["Nonstop", "Carry-on included"]}
               showFiltersButton
             />
             <ResultCard hasMedia hasFacts hasTrust>
               <div q:slot="media" class="h-full min-h-[10rem]" />
               <div q:slot="identity">
-                <div class="text-[12px]" style="color:var(--ui-accent)">★★★★★</div>
+                <div class="text-[12px]" style="color:var(--ui-accent)">Nonstop</div>
                 <h3 class="text-base font-bold" style="color:var(--ui-text);font-family:'Lexend Variable',var(--system-font-family)">
-                  Hotel Avenida Palace
+                  JFK → LIS
                 </h3>
-                <p class="text-[12px]" style="color:var(--ui-text-muted)">Baixa · 9.1 Superb (2,031)</p>
+                <p class="text-[12px]" style="color:var(--ui-text-muted)">TAP Air · 6h 40m</p>
               </div>
               <div q:slot="facts" class="grid grid-cols-2 gap-2">
-                <ResultFact label="Location" value="Baixa" />
-                <ResultFact label="Guest score" value="9.1 / 10" />
-                <ResultFact label="Room" value="King · breakfast" />
-                <ResultFact label="Policy" value="Free cancellation" />
+                <ResultFact label="Departs" value="07:20 JFK" />
+                <ResultFact label="Arrives" value="19:00 LIS" />
+                <ResultFact label="Cabin" value="Economy" />
+                <ResultFact label="Bags" value="Carry-on included" />
               </div>
               <div q:slot="price">
-                <ResultPrice label="Total · 3 nights" amount="$804" qualifier="$268 / night" />
+                <ResultPrice label="Total · round trip" amount="$486" qualifier="Taxes and fees included" />
               </div>
               <div q:slot="action">
-                <Button variant="primary" size="sm" full label="View stay" />
+                <Button variant="primary" size="sm" full label="View flight" />
               </div>
               <div q:slot="trust">
-                <TrustStrip items={[{ label: "Reserve now, pay at stay" }, { label: "Prices confirmed at checkout" }]} />
+                <TrustStrip items={[{ label: "Total price up front" }, { label: "Prices confirmed at checkout" }]} />
               </div>
             </ResultCard>
           </div>
@@ -320,7 +310,7 @@ export const PalettePreview = component$(() => (
             <div class="grid gap-6 lg:grid-cols-2">
               <SkeletonResults count={4} />
               <EmptyState
-                title="No stays match those filters"
+                title="No flights match those filters"
                 description="Try widening your dates or removing a filter to see more results."
                 primary={{ label: "Clear filters", href: "#" }}
                 secondary={{ label: "Edit search", href: "#" }}

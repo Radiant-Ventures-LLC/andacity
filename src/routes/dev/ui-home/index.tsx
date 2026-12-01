@@ -3,7 +3,7 @@
  *
  * DEV / DESIGN-SAMPLE ONLY: `noindex, nofollow` and 404s on the production host
  * (gated on the real request host, matching /dev/ui-palettes and /dev/ui-shell).
- * Renders a captivating, photography-first, whole-trip home page sample built on
+ * Renders a captivating, photography-first home page sample built on
  * the `--ui-*` foundation + CLAUDE-UI-002 primitives, inside the production
  * global shell (SiteHeader/SiteFooter from the root layout).
  *

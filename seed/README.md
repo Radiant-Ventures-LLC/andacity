@@ -1,13 +1,15 @@
 # Seed Generation
 
-This project now uses a deterministic rolling dense horizon for local inventory generation.
+The seed is deterministic and produces two things:
+
+- **Reference data**: countries, regions, cities and airports. Always seeded; live flight inventory needs it too.
+- **Synthetic flights**: airlines, routes, itineraries, segments and fares on a rolling dense horizon. Used by tests, CI and offline work (see `docs/adr/0002-retire-synthetic-inventory.md`).
 
 ## Defaults
 
 - Seed key: `andacity-seed-v2-rolling-horizon`
 - Canonical city catalog: `src/seed/cities/top-100.js` plus `src/seed/cities/additional-50.js`
 - Total seeded cities: `150`
-- Dense-city cutoff: top `100`
 - Default horizon: `120 days`
 - Supported presets: `90`, `120`, `180`
 
@@ -19,10 +21,6 @@ Primary knobs:
 
 - `HORIZON_DAYS`
 - `HORIZON_START_DATE`
-- `HOTELS_DENSE_CITY_COUNT`
-- `HOTELS_SECONDARY_CITY_COUNT`
-- `CARS_DENSE_CITY_COUNT`
-- `CARS_SECONDARY_CITY_COUNT`
 - `FLIGHT_TARGET_ROUTES_PER_CITY`
 - `FLIGHT_BASE_DAILY_ITINERARIES`
 - `FLIGHT_POPULAR_DAILY_ITINERARIES`
@@ -32,17 +30,20 @@ CLI overrides are available on the seed scripts with:
 - `--horizon-days`
 - `--anchor-date`
 
+`--vertical` takes `all` or `flights` on `scripts/seed/postgres-seed.mjs` (`all`, `cities` or `flights` on `scripts/seed/generate.mjs`). Any other value fails.
+
+- `all` seeds reference data and flights. It skips flights when `ANDACITY_FLIGHT_PROVIDER=duffel`, because seeded and live inventory must not mix.
+- `flights` seeds reference data and flights even when Duffel is the provider. Use it for local work.
+
 ## Output Strategy
 
 Partitioned output lives under `seed/output/`.
 
 - `cities/catalog.json`
-- `hotels/{city}.json`
-- `cars/{city}.json`
 - `flights/pairings/{origin}.json`
 - `flights/routes/{from}/{to}-{itinerary}.json`
 
-Flights are still exported as route-level files on demand. The full dense temporal horizon is materialized directly into PostgreSQL in batches instead of being written as a giant file dump.
+Flights are exported as route-level files on demand. The full dense temporal horizon is materialized directly into PostgreSQL in batches instead of being written as a giant file dump.
 
 ## Commands
 
@@ -52,7 +53,6 @@ Generator outputs:
 - `npm run seed:generate:90`
 - `npm run seed:generate:120`
 - `npm run seed:generate:180`
-- `npm run seed:generate -- --vertical hotels --city paris --horizon-days 120`
 - `npm run seed:generate -- --vertical flights --from denver --to new-york --itinerary round-trip --depart 2026-06-12`
 
 PostgreSQL regeneration:
@@ -61,10 +61,9 @@ PostgreSQL regeneration:
 - `npm run db:seed:90`
 - `npm run db:seed:120`
 - `npm run db:seed:180`
-- `npm run db:seed:hotels`
-- `npm run db:seed:cars`
+- `npm run db:seed:local` (14-day horizon)
 - `npm run db:seed:flights`
-- `npm run db:seed:plan`
+- `npm run db:seed:plan` (prints the validation report; needs no database)
 
 Validation:
 
@@ -73,6 +72,5 @@ Validation:
 
 ## Notes
 
-- Hotels and cars preserve dense continuous availability by storing compact date windows instead of nightly row explosions.
-- Flights now seed a dense route/date schedule inside the configured horizon while keeping fare variants in a separate table.
-- `db:seed` defaults to `--reset` so shrinking the horizon does not leave stale rows behind.
+- Flights seed a dense route/date schedule inside the configured horizon while keeping fare variants in a separate table.
+- `db:seed` defaults to `--reset` so shrinking the horizon does not leave stale rows behind. `--reset` truncates the seed tables with `CASCADE`, which also empties every table that references them, saved trips included.

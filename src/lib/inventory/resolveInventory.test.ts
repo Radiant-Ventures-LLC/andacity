@@ -17,17 +17,9 @@ const resolveInventoryModule: typeof import('./resolveInventory.ts') = await imp
   new URL('./resolveInventory.ts', import.meta.url).href
 )
 
-const {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-} = inventoryIdModule
+const { buildFlightInventoryId, parseInventoryId } = inventoryIdModule
 
-const {
-  toCarSearchEntity,
-  toFlightSearchEntity,
-  toHotelSearchEntity,
-} = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 
 const { toBookableEntityFromSearchEntity } = bookableEntityModule
 const {
@@ -41,32 +33,6 @@ const {
   resolveInventoryRecord,
   resolveInventoryWithSnapshot,
 } = resolveInventoryModule
-
-const buildHotelEntity = () =>
-  toBookableEntityFromSearchEntity(
-    toHotelSearchEntity(
-      {
-        inventoryId: 555,
-        slug: 'ace-hotel',
-        name: 'Ace Hotel',
-        neighborhood: 'Downtown',
-        stars: 4,
-        rating: 8.9,
-        reviewCount: 321,
-        priceFrom: 189,
-        currency: 'USD',
-        image: '/img/hotel.jpg',
-      },
-      {
-        checkInDate: '2026-04-01',
-        checkOutDate: '2026-04-05',
-        occupancy: 2,
-        roomType: 'suite',
-        priceAmountCents: 18900,
-        snapshotTimestamp: '2026-03-13T18:30:00.000Z',
-      },
-    ),
-  )
 
 const buildFlightEntity = () =>
   toBookableEntityFromSearchEntity(
@@ -96,71 +62,41 @@ const buildFlightEntity = () =>
     ),
   )
 
-const buildCarEntity = () =>
-  toBookableEntityFromSearchEntity(
-    toCarSearchEntity(
-      {
-        inventoryId: 777,
-        locationId: 44,
-        slug: 'hertz-phx',
-        name: 'Hertz',
-        pickupArea: 'Phoenix Sky Harbor',
-        vehicleName: 'Toyota RAV4',
-        category: 'SUV',
-        transmission: 'Automatic',
-        seats: 5,
-        priceFrom: 67,
-        currency: 'USD',
-        image: '/img/car.jpg',
-      },
-      {
-        providerLocationId: 44,
-        pickupDateTime: '2026-04-01T10:00',
-        dropoffDateTime: '2026-04-05T10:00',
-        vehicleClass: 'suv',
-        priceAmountCents: 6700,
-        snapshotTimestamp: '2026-03-13T18:30:00.000Z',
-      },
-    ),
-  )
+const buildInventoryId = () =>
+  buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber: '123',
+    departDate: '2026-04-01',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
+  })
 
 test('returns null for malformed or non-canonical inventory ids', async () => {
-  assert.equal(await resolveInventory('hotel:expedia:0f9921ab'), null)
+  assert.equal(await resolveInventory('flight:DL:123'), null)
   assert.equal(await resolveInventory('not-canonical'), null)
 })
 
-test('routes hotel inventory resolution through the hotel provider resolver', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
-  let hotelCalls = 0
+test('treats inventory ids from retired verticals as unrecognised', async () => {
+  const unrecognised = parseInventoryId('cruise:555:2026-04-01')
+  const retiredIds = [
+    'hotel:555:2026-04-01:2026-04-05:suite:2',
+    'hotel:expedia:v1.555.2026-04-01.2026-04-05.suite.2.standard-rate.room-only.standard-cancel.offer',
+    'car:44:2026-04-01T10-00:2026-04-05T10-00:suv',
+  ]
 
-  const record = await resolveInventoryRecord(
-    {
-      inventoryId,
-      checkedAt: '2026-03-13T20:00:00.000Z',
-    },
-    {
-      resolvers: {
-        hotel: async () => {
-          hotelCalls += 1
-          return {
-            entity: buildHotelEntity(),
-            checkedAt: '2026-03-13T20:00:00.000Z',
-            isAvailable: true,
-          }
-        },
-      },
-    },
-  )
+  assert.equal(unrecognised, null)
 
-  assert.equal(hotelCalls, 1)
-  assert.equal(record?.entity.vertical, 'hotel')
-  assert.equal(record?.isAvailable, true)
+  for (const inventoryId of retiredIds) {
+    assert.equal(parseInventoryId(inventoryId), unrecognised)
+    assert.equal(await resolveInventory(inventoryId), null)
+    assert.equal(
+      await resolveInventoryWithSnapshot({
+        inventoryId,
+        snapshot: { inventoryId, priceCents: 18900, currencyCode: 'USD' },
+      }),
+      null,
+    )
+  }
 })
 
 test('routes flight inventory resolution through the flight provider resolver', async () => {
@@ -198,47 +134,9 @@ test('routes flight inventory resolution through the flight provider resolver', 
   assert.equal(record?.entity.vertical, 'flight')
 })
 
-test('routes car inventory resolution through the car provider resolver', async () => {
-  const inventoryId = buildCarInventoryId({
-    providerLocationId: 44,
-    pickupDateTime: '2026-04-01T10:00',
-    dropoffDateTime: '2026-04-05T10:00',
-    vehicleClass: 'suv',
-  })
-  let carCalls = 0
-
-  const record = await resolveInventoryRecord(
-    {
-      inventoryId,
-      checkedAt: '2026-03-13T20:00:00.000Z',
-    },
-    {
-      resolvers: {
-        car: async () => {
-          carCalls += 1
-          return {
-            entity: buildCarEntity(),
-            checkedAt: '2026-03-13T20:00:00.000Z',
-            isAvailable: true,
-          }
-        },
-      },
-    },
-  )
-
-  assert.equal(carCalls, 1)
-  assert.equal(record?.entity.vertical, 'car')
-})
-
 test('computes snapshot validation statuses for valid, price-changed, and unavailable inventory', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
-  const entity = buildHotelEntity()
+  const inventoryId = buildInventoryId()
+  const entity = buildFlightEntity()
 
   const valid = await resolveInventoryWithSnapshot(
     {
@@ -246,13 +144,13 @@ test('computes snapshot validation statuses for valid, price-changed, and unavai
       checkedAt: '2026-03-13T20:00:00.000Z',
       snapshot: {
         inventoryId,
-        priceCents: 18900,
+        priceCents: 39900,
         currencyCode: 'USD',
       },
     },
     {
       resolvers: {
-        hotel: async () => ({
+        flight: async () => ({
           entity,
           checkedAt: '2026-03-13T20:00:00.000Z',
           isAvailable: true,
@@ -267,13 +165,13 @@ test('computes snapshot validation statuses for valid, price-changed, and unavai
       checkedAt: '2026-03-13T20:00:00.000Z',
       snapshot: {
         inventoryId,
-        priceCents: 17900,
+        priceCents: 37900,
         currencyCode: 'USD',
       },
     },
     {
       resolvers: {
-        hotel: async () => ({
+        flight: async () => ({
           entity,
           checkedAt: '2026-03-13T20:00:00.000Z',
           isAvailable: true,
@@ -288,13 +186,13 @@ test('computes snapshot validation statuses for valid, price-changed, and unavai
       checkedAt: '2026-03-13T20:00:00.000Z',
       snapshot: {
         inventoryId,
-        priceCents: 18900,
+        priceCents: 39900,
         currencyCode: 'USD',
       },
     },
     {
       resolvers: {
-        hotel: async () => ({
+        flight: async () => ({
           entity,
           checkedAt: '2026-03-13T20:00:00.000Z',
           isAvailable: false,
@@ -313,7 +211,7 @@ test('registers providers and resolves them from the provider registry', () => {
 
   try {
     const adapter = {
-      provider: 'Mock-Hotel',
+      provider: 'Mock-Flight',
       async search() {
         return []
       },
@@ -327,8 +225,8 @@ test('registers providers and resolves them from the provider registry', () => {
 
     registerProvider(adapter)
 
-    assert.equal(getProvider('mock-hotel'), adapter)
-    assert.equal(getProvider(' MOCK-HOTEL '), adapter)
+    assert.equal(getProvider('mock-flight'), adapter)
+    assert.equal(getProvider(' MOCK-FLIGHT '), adapter)
     assert.equal(getProvider('missing-provider'), null)
   } finally {
     resetProviderRegistry()
@@ -340,26 +238,15 @@ test('default registry exposes the concrete flight provider and the legacy fligh
   assert.equal(getProvider('flight')?.provider, 'flight')
 })
 
-test('default registry exposes the concrete car provider and the legacy car alias', () => {
-  assert.equal(getProvider('car-default')?.provider, 'car-default')
-  assert.equal(getProvider('car')?.provider, 'car')
-})
-
 test('resolveInventoryRecord uses a registered provider adapter when one is specified', async () => {
   clearProviderRegistry()
 
   try {
-    const inventoryId = buildHotelInventoryId({
-      hotelId: 555,
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'suite',
-      occupancy: 2,
-    })
+    const inventoryId = buildInventoryId()
     let adapterCalls = 0
 
     registerProvider({
-      provider: 'mock-hotel',
+      provider: 'mock-flight',
       async search() {
         return []
       },
@@ -372,11 +259,11 @@ test('resolveInventoryRecord uses a registered provider adapter when one is spec
       async resolveInventoryRecord(input) {
         adapterCalls += 1
         assert.equal(input.inventoryId, inventoryId)
-        assert.equal(input.providerInventoryId, 555)
+        assert.equal(input.providerInventoryId, 321)
         assert.equal(input.checkedAt, '2026-03-13T20:00:00.000Z')
 
         return {
-          entity: buildHotelEntity(),
+          entity: buildFlightEntity(),
           checkedAt: input.checkedAt || '2026-03-13T20:00:00.000Z',
           isAvailable: false,
         }
@@ -385,13 +272,13 @@ test('resolveInventoryRecord uses a registered provider adapter when one is spec
 
     const record = await resolveInventoryRecord({
       inventoryId,
-      provider: 'mock-hotel',
-      providerInventoryId: 555,
+      provider: 'mock-flight',
+      providerInventoryId: 321,
       checkedAt: '2026-03-13T20:00:00.000Z',
     })
 
     assert.equal(adapterCalls, 1)
-    assert.equal(record?.entity.vertical, 'hotel')
+    assert.equal(record?.entity.vertical, 'flight')
     assert.equal(record?.isAvailable, false)
   } finally {
     resetProviderRegistry()
@@ -402,14 +289,8 @@ test('resolveInventory delegates to the registry adapter and fails safely for un
   clearProviderRegistry()
 
   try {
-    const inventoryId = buildHotelInventoryId({
-      hotelId: 555,
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'suite',
-      occupancy: 2,
-    })
-    const entity = buildHotelEntity()
+    const inventoryId = buildInventoryId()
+    const entity = buildFlightEntity()
     let adapterCalls = 0
 
     registerProvider({
@@ -425,7 +306,7 @@ test('resolveInventory delegates to the registry adapter and fails safely for un
       async fetchPrice() {
         return {
           currency: 'USD',
-          amount: 189,
+          amount: 399,
         }
       },
     })
@@ -438,16 +319,44 @@ test('resolveInventory delegates to the registry adapter and fails safely for un
   }
 })
 
-test('resolveInventory fails safely when a mismatched provider is requested', async () => {
-  const inventoryId = buildFlightInventoryId({
-    airlineCode: 'DL',
-    flightNumber: '123',
-    departDate: '2026-04-01',
-    originCode: 'JFK',
-    destinationCode: 'LAX',
-  })
+test('resolveInventory returns null when the requested provider cannot resolve the inventory', async () => {
+  clearProviderRegistry()
 
-  assert.equal(await resolveInventory(inventoryId, 'hotel'), null)
+  try {
+    const inventoryId = buildInventoryId()
+    let fallbackCalls = 0
+
+    registerProvider({
+      provider: 'mock-unmatched',
+      async search() {
+        return []
+      },
+      async resolveInventory() {
+        return null
+      },
+      async fetchPrice() {
+        return null
+      },
+    })
+    registerProvider({
+      provider: 'flight',
+      async search() {
+        return []
+      },
+      async resolveInventory() {
+        fallbackCalls += 1
+        return buildFlightEntity()
+      },
+      async fetchPrice() {
+        return null
+      },
+    })
+
+    assert.equal(await resolveInventory(inventoryId, 'mock-unmatched'), null)
+    assert.equal(fallbackCalls, 0)
+  } finally {
+    resetProviderRegistry()
+  }
 })
 
 test('resolveInventoryRecord falls back to the vertical resolver when the requested provider key is unregistered', async () => {

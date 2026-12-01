@@ -46,8 +46,6 @@ export type SampleDestination = {
   primaryLabel: string
   primaryHref: string
   flightHref: string
-  hotelHref: string
-  carHref: string
   guideHref: string
 }
 
@@ -86,10 +84,10 @@ export const SAMPLE_THEMES: SampleTheme[] = [
     label: 'Beach escapes',
     contextBanner: 'Showing beach-inspired trip ideas',
     nextStepsIntro:
-      'Take this beach theme into real booking paths across flights, stays, and car rentals.',
+      'Take this beach theme into flight search.',
     popularTitle: 'Popular destinations for beach escapes',
     popularDescription:
-      'Start with beach-forward cities, then move directly into flights, hotels, and car rentals.',
+      'Start with beach-forward cities, then move directly into flight search.',
     destinationSlugs: ['miami', 'san-diego', 'honolulu'],
     nextSteps: [
       {
@@ -98,24 +96,6 @@ export const SAMPLE_THEMES: SampleTheme[] = [
         href: FLY.miami,
         cta: 'Search flights',
       },
-      {
-        title: 'Miami hotels',
-        description: 'Browse Miami hotel inventory before committing to dates.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'San Diego hotels',
-        description: 'Compare coastal stays in a mild-weather city with flexible timing.',
-        href: '/hotels?destination=San%20Diego',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Miami',
-        description: 'Add flexible ground travel for beach neighborhoods and day trips.',
-        href: '/car-rentals?q=Miami',
-        cta: 'Explore car rentals',
-      },
     ],
   },
   {
@@ -123,7 +103,7 @@ export const SAMPLE_THEMES: SampleTheme[] = [
     label: 'Mountain getaways',
     contextBanner: 'Showing mountain-inspired trip ideas',
     nextStepsIntro:
-      'Start with mountain-friendly routes and continue into stay and transport planning.',
+      'Start with mountain-friendly routes, then search flights.',
     popularTitle: 'Popular destinations for mountain getaways',
     popularDescription:
       'Prioritizing cities that pair well with short mountain escapes and flexible planning.',
@@ -134,18 +114,6 @@ export const SAMPLE_THEMES: SampleTheme[] = [
         description: 'Check fast air access for quick mountain basecamp planning.',
         href: FLY.denver,
         cta: 'Search flights',
-      },
-      {
-        title: 'Hotels in Denver',
-        description: 'Compare hotel options near mountain access points and transit.',
-        href: '/hotels?destination=Denver',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Car rentals in Denver',
-        description: 'Add flexible ground transport for trailheads and nearby towns.',
-        href: '/car-rentals?q=Denver',
-        cta: 'Search rentals',
       },
       {
         title: 'Quick mountain escapes',
@@ -160,7 +128,7 @@ export const SAMPLE_THEMES: SampleTheme[] = [
     label: 'Weekend cities',
     contextBanner: 'Showing weekend-city trip ideas',
     nextStepsIntro:
-      'Use city-break routes with low-friction flight, stay, and local mobility options.',
+      'Jump directly into flights for your city break.',
     popularTitle: 'Popular destinations for weekend city breaks',
     popularDescription:
       'These cities pair well with short lead times and flexible departure windows.',
@@ -171,24 +139,6 @@ export const SAMPLE_THEMES: SampleTheme[] = [
         description: 'Check high-frequency routes for fast-turn city travel.',
         href: FLY['new-york'],
         cta: 'Search flights',
-      },
-      {
-        title: 'Hotels in Las Vegas',
-        description: 'Compare hotels for short city trips with broad price ranges.',
-        href: '/hotels?destination=Las%20Vegas',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Hotels in New York',
-        description: 'Browse city-center and neighborhood stays for quick breakouts.',
-        href: '/hotels?destination=New%20York',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Las Vegas',
-        description: 'Keep optional road-trip flexibility after city arrival.',
-        href: '/car-rentals/in/las-vegas',
-        cta: 'Browse rentals',
       },
     ],
   },
@@ -209,60 +159,24 @@ export const SAMPLE_THEMES: SampleTheme[] = [
         href: FLY.honolulu,
         cta: 'Search flights',
       },
-      {
-        title: 'Miami hotels',
-        description: 'Browse warm-climate stays with clear nightly pricing context.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'San Diego hotels',
-        description: 'Compare mild-weather coastal stays across neighborhoods.',
-        href: '/hotels?destination=San%20Diego',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Orlando',
-        description: 'Add local mobility for weather-driven, flexible itineraries.',
-        href: '/car-rentals/in/orlando',
-        cta: 'Explore rentals',
-      },
     ],
   },
   {
     key: 'luxury',
-    label: 'Luxury stays',
+    label: 'Luxury trips',
     contextBanner: 'Showing luxury-focused trip ideas',
     nextStepsIntro:
       'Shift from premium inspiration into practical booking paths with city and route context.',
-    popularTitle: 'Popular destinations for luxury stays',
+    popularTitle: 'Popular destinations for luxury trips',
     popularDescription:
       'Starting with destinations that support upscale inventory and premium trip pacing.',
     destinationSlugs: ['miami', 'honolulu', 'new-york'],
     nextSteps: [
       {
-        title: 'Miami hotels',
-        description: 'Browse premium stay inventory with waterfront and central options.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
         title: 'Flights to Honolulu',
-        description: 'Search long-haul routes for high-value warm-climate stays.',
+        description: 'Search long-haul routes to a warm-climate destination.',
         href: FLY.honolulu,
         cta: 'Search flights',
-      },
-      {
-        title: 'Hotels in New York',
-        description: 'Compare city luxury inventory by neighborhood and trip timing.',
-        href: '/hotels?destination=New%20York',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in New York',
-        description: 'Add optional premium mobility for specific borough or regional plans.',
-        href: '/car-rentals/in/new-york',
-        cta: 'Explore rentals',
       },
     ],
   },
@@ -271,7 +185,7 @@ export const SAMPLE_THEMES: SampleTheme[] = [
     label: 'Budget trips',
     contextBanner: 'Showing budget-oriented trip ideas',
     nextStepsIntro:
-      'Move from price-sensitive inspiration into low-friction booking surfaces by vertical.',
+      'Browse flights for budget-friendly destinations.',
     popularTitle: 'Popular destinations for budget trips',
     popularDescription:
       'These destinations typically support wider price spread and short-trip flexibility.',
@@ -283,24 +197,6 @@ export const SAMPLE_THEMES: SampleTheme[] = [
         href: FLY['las-vegas'],
         cta: 'Search flights',
       },
-      {
-        title: 'Hotels in Denver',
-        description: 'Compare stay options by neighborhood to manage total trip cost.',
-        href: '/hotels?destination=Denver',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Hotels in Las Vegas',
-        description: 'Review nightly price ranges across high-availability properties.',
-        href: '/hotels?destination=Las%20Vegas',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Orlando',
-        description: 'Check flexible ground transport options with transparent totals.',
-        href: '/car-rentals/in/orlando',
-        cta: 'Search rentals',
-      },
     ],
   },
   {
@@ -308,35 +204,17 @@ export const SAMPLE_THEMES: SampleTheme[] = [
     label: 'Family travel',
     contextBanner: 'Showing family-focused trip ideas',
     nextStepsIntro:
-      'Start with family-friendly planning and move directly into bookable routes and stays.',
+      'Start with family-friendly planning and move directly into flight search.',
     popularTitle: 'Popular destinations for family travel',
     popularDescription:
       'Destinations below are prioritized for practical family logistics and flexibility.',
     destinationSlugs: ['san-diego', 'miami', 'honolulu'],
     nextSteps: [
       {
-        title: 'Hotels in San Diego',
-        description: 'Compare family-friendly neighborhoods and outdoor-access stays.',
-        href: '/hotels?destination=San%20Diego',
-        cta: 'Browse hotels',
-      },
-      {
         title: 'Flights to Orlando',
         description: 'Search route options for popular family travel windows.',
         href: FLY.orlando,
         cta: 'Search flights',
-      },
-      {
-        title: 'Car rentals in Orlando',
-        description: 'Keep itinerary flexibility with airport and city pickup options.',
-        href: '/car-rentals/in/orlando',
-        cta: 'Explore rentals',
-      },
-      {
-        title: 'Miami hotels',
-        description: 'Browse beach-access stays with amenities that work for groups.',
-        href: '/hotels/in/miami',
-        cta: 'View hotels',
       },
     ],
   },
@@ -348,7 +226,7 @@ export const SAMPLE_THEMES: SampleTheme[] = [
       'Move from solo-travel inspiration into clear booking paths with minimal friction.',
     popularTitle: 'Popular destinations for solo escapes',
     popularDescription:
-      'These destinations combine easy access, broad lodging options, and flexible mobility.',
+      'These destinations offer easy access.',
     destinationSlugs: ['new-york', 'miami', 'san-diego'],
     nextSteps: [
       {
@@ -357,29 +235,11 @@ export const SAMPLE_THEMES: SampleTheme[] = [
         href: FLY['new-york'],
         cta: 'Search flights',
       },
-      {
-        title: 'Hotels in Miami',
-        description: 'Compare neighborhood stays with clear policies and total pricing.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Hotels in San Diego',
-        description: 'Find coastal-city stays suitable for simple, independent itineraries.',
-        href: '/hotels?destination=San%20Diego',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Las Vegas',
-        description: 'Add optional road access for flexible extensions and day trips.',
-        href: '/car-rentals/in/las-vegas',
-        cta: 'Explore rentals',
-      },
     ],
   },
 ]
 
-// ─── ideas (6) ───────────────────────────────────────────────────────────────
+// ─── ideas (5) ───────────────────────────────────────────────────────────────
 
 export const SAMPLE_IDEAS: SampleIdea[] = [
   {
@@ -388,7 +248,7 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
     description: 'Find sunny destinations when late-winter weather is still holding on at home.',
     contextBanner: 'Showing ideas for warm places in March',
     nextStepsIntro:
-      'Use this warm-weather idea to move directly into route, stay, and mobility planning.',
+      'Browse warm-weather destinations with flights ready to compare.',
     popularTitle: 'Destinations for warm places in March',
     popularDescription:
       'Prioritizing mild and sunny destinations for late-winter travel windows.',
@@ -399,24 +259,6 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
         description: 'Search sunny route options with broad schedule coverage.',
         href: FLY.miami,
         cta: 'Search flights',
-      },
-      {
-        title: 'Miami hotels',
-        description: 'Browse city stays that support warm-weather planning.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Hotels in Honolulu',
-        description: 'Compare island stays while keeping dates flexible.',
-        href: '/hotels?destination=Honolulu',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Miami',
-        description: 'Add flexible transportation for beaches and day trips.',
-        href: '/car-rentals?q=Miami',
-        cta: 'Explore rentals',
       },
     ],
   },
@@ -439,24 +281,6 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
         href: FLY['las-vegas'],
         cta: 'Search flights',
       },
-      {
-        title: 'Hotels in Denver',
-        description: 'Compare value-focused stay options for short breaks.',
-        href: '/hotels?destination=Denver',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Hotels in New York',
-        description: 'Check neighborhood pricing tradeoffs for quick city trips.',
-        href: '/hotels?destination=New%20York',
-        cta: 'View hotels',
-      },
-      {
-        title: 'Car rentals in Orlando',
-        description: 'Use a strong rental market to keep ground costs flexible.',
-        href: '/car-rentals/in/orlando',
-        cta: 'Search rentals',
-      },
     ],
   },
   {
@@ -466,24 +290,12 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
       'Plan route-first escapes with beach towns, viewpoints, and flexible stops.',
     contextBanner: 'Showing ideas for scenic coastal drives',
     nextStepsIntro:
-      'Start with coastal-route intent, then move into flights, hotels, and rental planning.',
+      'Find scenic coastal destinations and compare flights.',
     popularTitle: 'Destinations for scenic coastal drives',
     popularDescription:
-      'These destinations support shoreline itineraries with flexible ground travel.',
+      'These destinations support shoreline itineraries.',
     destinationSlugs: ['san-diego', 'miami', 'honolulu'],
     nextSteps: [
-      {
-        title: 'Car rentals in San Diego',
-        description: 'Set up flexible coastal driving from a strong base city.',
-        href: '/car-rentals?q=San%20Diego',
-        cta: 'Explore rentals',
-      },
-      {
-        title: 'Hotels in San Diego',
-        description: 'Compare coastal neighborhoods for route-first trips.',
-        href: '/hotels?destination=San%20Diego',
-        cta: 'Browse hotels',
-      },
       {
         title: 'Flights to Los Angeles',
         description: 'Search West Coast arrivals that pair well with road routes.',
@@ -505,7 +317,7 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
       'Prioritize destinations with frequent air service and low-friction arrivals.',
     contextBanner: 'Showing ideas for city breaks with easy flights',
     nextStepsIntro:
-      'Use high-frequency routes as the entry point, then narrow to stays and local mobility.',
+      'Start with easy-access flights.',
     popularTitle: 'Destinations for city breaks with easy flights',
     popularDescription:
       'These cities work well when air access and quick planning are the priorities.',
@@ -522,57 +334,6 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
         description: 'Compare nonstop-heavy options for low-friction arrivals.',
         href: FLY['las-vegas'],
         cta: 'Search flights',
-      },
-      {
-        title: 'Hotels in Miami',
-        description: 'Browse city stays once route timing is locked in.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Car rentals in New York',
-        description: 'Keep optional regional flexibility after city arrival.',
-        href: '/car-rentals/in/new-york',
-        cta: 'Explore rentals',
-      },
-    ],
-  },
-  {
-    key: 'beach-trips-with-rental-flexibility',
-    title: 'Beach trips with rental flexibility',
-    description:
-      'Pair shoreline stays with pickup-friendly car options for more freedom.',
-    contextBanner: 'Showing ideas for beach trips with rental flexibility',
-    nextStepsIntro:
-      'Plan beach trips with mobility first so destination and stay choices stay flexible.',
-    popularTitle: 'Destinations for beach trips with rental flexibility',
-    popularDescription:
-      'Prioritizing destinations where shoreline plans benefit from flexible car access.',
-    destinationSlugs: ['miami', 'san-diego', 'honolulu'],
-    nextSteps: [
-      {
-        title: 'Car rentals in Miami',
-        description: 'Start with pickup flexibility for beach-to-city movement.',
-        href: '/car-rentals?q=Miami',
-        cta: 'Search rentals',
-      },
-      {
-        title: 'Hotels in Miami',
-        description: 'Compare beach-adjacent stays after setting transport options.',
-        href: '/hotels/in/miami',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Flights to San Diego',
-        description: 'Search coastal arrivals that pair with drive-based itineraries.',
-        href: FLY['san-diego'],
-        cta: 'Search flights',
-      },
-      {
-        title: 'Explore coastal destinations',
-        description: 'Use destination guides to shape route stops and overnight pacing.',
-        href: '/destinations',
-        cta: 'Browse destinations',
       },
     ],
   },
@@ -596,18 +357,6 @@ export const SAMPLE_IDEAS: SampleIdea[] = [
         cta: 'Search flights',
       },
       {
-        title: 'Hotels in Denver',
-        description: 'Compare stay options before locking the trip window.',
-        href: '/hotels?destination=Denver',
-        cta: 'Browse hotels',
-      },
-      {
-        title: 'Car rentals in Denver',
-        description: 'Add optional road flexibility for nearby mountain areas.',
-        href: '/car-rentals?q=Denver',
-        cta: 'Explore rentals',
-      },
-      {
         title: 'Browse mountain vibes',
         description: 'Switch back to mountain mood filtering for additional variants.',
         href: buildSampleExploreHref({ theme: 'mountains' }),
@@ -623,23 +372,19 @@ export const SAMPLE_DESTINATIONS: SampleDestination[] = [
   {
     key: 'miami',
     name: 'Miami',
-    blurb: 'Beach-forward stays and nonstop routes',
-    primaryLabel: 'Browse Miami hotels',
-    primaryHref: '/hotels/in/miami',
+    blurb: 'Beaches and nonstop routes',
+    primaryLabel: 'Open Miami guide',
+    primaryHref: '/destinations/miami',
     flightHref: FLY.miami,
-    hotelHref: '/hotels/in/miami',
-    carHref: '/car-rentals?q=Miami',
     guideHref: '/destinations/miami',
   },
   {
     key: 'las-vegas',
     name: 'Las Vegas',
-    blurb: 'High-availability stays and short city trips',
-    primaryLabel: 'Browse Las Vegas car rentals',
-    primaryHref: '/car-rentals/in/las-vegas',
+    blurb: 'Short city trips',
+    primaryLabel: 'Search Las Vegas flights',
+    primaryHref: FLY['las-vegas'],
     flightHref: FLY['las-vegas'],
-    hotelHref: '/hotels?destination=Las%20Vegas',
-    carHref: '/car-rentals/in/las-vegas',
     guideHref: '/destinations',
   },
   {
@@ -649,19 +394,15 @@ export const SAMPLE_DESTINATIONS: SampleDestination[] = [
     primaryLabel: 'Open San Diego guide',
     primaryHref: '/destinations/san-diego',
     flightHref: FLY['san-diego'],
-    hotelHref: '/hotels?destination=San%20Diego',
-    carHref: '/car-rentals?q=San%20Diego',
     guideHref: '/destinations/san-diego',
   },
   {
     key: 'new-york',
     name: 'New York',
-    blurb: 'Dense lodging options and quick city breaks',
-    primaryLabel: 'Browse New York car rentals',
-    primaryHref: '/car-rentals/in/new-york',
+    blurb: 'Quick city breaks',
+    primaryLabel: 'Search New York flights',
+    primaryHref: FLY['new-york'],
     flightHref: FLY['new-york'],
-    hotelHref: '/hotels?destination=New%20York',
-    carHref: '/car-rentals/in/new-york',
     guideHref: '/destinations',
   },
   {
@@ -671,8 +412,6 @@ export const SAMPLE_DESTINATIONS: SampleDestination[] = [
     primaryLabel: 'Search Denver flights',
     primaryHref: FLY.denver,
     flightHref: FLY.denver,
-    hotelHref: '/hotels?destination=Denver',
-    carHref: '/car-rentals?q=Denver',
     guideHref: '/destinations',
   },
   {
@@ -682,8 +421,6 @@ export const SAMPLE_DESTINATIONS: SampleDestination[] = [
     primaryLabel: 'Search Honolulu flights',
     primaryHref: FLY.honolulu,
     flightHref: FLY.honolulu,
-    hotelHref: '/hotels?destination=Honolulu',
-    carHref: '/car-rentals?q=Honolulu',
     guideHref: '/destinations',
   },
 ]
@@ -696,18 +433,6 @@ export const DEFAULT_NEXT_STEPS: SampleNextStep[] = [
     description: 'Use route and traveler filters to shape the trip from air options first.',
     href: '/flights',
     cta: 'Open Flights',
-  },
-  {
-    title: 'Browse Hotels',
-    description: 'Move into destination and date-aware stay planning with clear totals.',
-    href: '/hotels',
-    cta: 'Open Hotels',
-  },
-  {
-    title: 'Search Car Rentals',
-    description: 'Add flexible local transport for route-first or multi-stop planning.',
-    href: '/car-rentals',
-    cta: 'Open Car Rentals',
   },
   {
     title: 'Pick a destination',

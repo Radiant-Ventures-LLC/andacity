@@ -6,8 +6,8 @@
  * /dev/ui-destination-detail.
  *
  * Design thesis:
- *   "Understand this destination quickly, then plan the stay, flight, car,
- *    and local discovery around it."
+ *   "Understand this destination quickly, then plan the flight and local
+ *    discovery around it."
  *
  * Design direction:
  * - Destination-specific cinematic hero (--ui-hero gradient + scrim, no image file)
@@ -15,16 +15,16 @@
  * - Sticky in-page anchor nav (Overview / Neighborhoods / Plan / Guide)
  * - Editorial summary + best-for / trip-style chips (real bestFor tags)
  * - Neighborhood/area section (REAL d.neighborhoods data)
- * - "Plan this trip" action panel: Flights / Hotels / Cars / Explore handoffs
+ * - "Plan this trip" action panel: Flights / Explore handoffs
  * - Practical guide section from REAL d.faq data
  * - Related destinations (other REAL destinations only)
- * - Whole-trip handoff panel
+ * - Flight search handoff panel
  * - Mobile sticky CTA
  *
  * Data honesty:
  * - Every field comes straight from the real production dataset
- *   (`~/data/destinations`): slug, name, query, airportCode, priceFrom,
- *   bestFor, neighborhoods, faq. Nothing is invented.
+ *   (`~/data/destinations`): slug, name, query, airportCode, bestFor,
+ *   neighborhoods, faq. Nothing is invented.
  * - No fabricated attractions, airport distances, weather/seasonality claims,
  *   popularity/ranking claims, or "best time to visit" claims. The only
  *   seasonality wording shown comes verbatim from the real `faq` field.
@@ -46,26 +46,7 @@ const FONT_BODY = "'Poppins',var(--system-font-family)"
 const guideHref = (d: Destination) => `/destinations/${encodeURIComponent(d.slug)}`
 const flightsHref = (d: Destination) =>
   buildFlightsSearchPath('anywhere', slugifyLocation(d.name) || 'anywhere', 'round-trip', 1)
-// City-specific pages resolve for both real destinations (miami, san-diego).
-// Implementation should fall back to the query-param entry routes for any
-// destination slug that lacks a matching city page.
-const hotelsCityHref = (d: Destination) => `/hotels/in/${encodeURIComponent(d.slug)}`
-const carsCityHref = (d: Destination) => `/car-rentals/in/${encodeURIComponent(d.slug)}`
 const exploreHref = (d: Destination) => `/explore?destination=${encodeURIComponent(d.slug)}`
-const areaHotelsHref = (d: Destination, area: string) =>
-  `/hotels?destination=${encodeURIComponent(`${d.query} ${area}`)}`
-
-const formatMoney = (amount: number) => {
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 0,
-    }).format(amount)
-  } catch {
-    return `$${Math.round(amount)}`
-  }
-}
 
 // Editorial summary built ONLY from real fields — no invented claims.
 const buildSummary = (d: Destination) => {
@@ -74,7 +55,7 @@ const buildSummary = (d: Destination) => {
     best.length >= 3
       ? `${best.slice(0, -1).join(', ')}, and ${best[best.length - 1]}`
       : best.join(' and ')
-  return `${d.name} is one of the destinations Andacity can plan around — known on Andacity for ${bestPhrase}. Fly into ${d.airportCode}, choose a base across ${d.neighborhoods.length} distinct neighborhoods, then build the stay, car, and local discovery in one place.`
+  return `${d.name} is one of the destinations Andacity can plan around — known on Andacity for ${bestPhrase}. Fly into ${d.airportCode} and explore ${d.neighborhoods.length} distinct neighborhoods.`
 }
 
 // ─── main component ───────────────────────────────────────────────────────────
@@ -104,18 +85,6 @@ export const DestinationDetailSample = component$(() => {
       href: flightsHref(d),
       desc: `Compare routes into ${d.airportCode}. Nonstop options and fare types, with clear totals.`,
       cta: `Find flights to ${d.name}`,
-    },
-    {
-      label: 'Hotels',
-      href: hotelsCityHref(d),
-      desc: `Browse stays across ${d.name} with transparent totals and clean cancellation policies.`,
-      cta: `Browse ${d.name} stays`,
-    },
-    {
-      label: 'Car rentals',
-      href: carsCityHref(d),
-      desc: `Pickup options and vehicle classes for getting around ${d.name} and beyond.`,
-      cta: `Compare ${d.name} cars`,
     },
     {
       label: 'Explore',
@@ -200,7 +169,6 @@ export const DestinationDetailSample = component$(() => {
                 `${d.airportCode} airport`,
                 `${d.neighborhoods.length} neighborhoods`,
                 ...d.bestFor.map((t) => `Best for ${t.toLowerCase()}`),
-                `From ${formatMoney(d.priceFrom)}/night`,
               ].map((chip) => (
                 <span
                   key={chip}
@@ -222,11 +190,11 @@ export const DestinationDetailSample = component$(() => {
                 Plan this trip
               </a>
               <a
-                href={hotelsCityHref(d)}
+                href={flightsHref(d)}
                 class="inline-flex rounded-[var(--ui-radius)] px-4 py-2.5 text-sm font-medium transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3)"
               >
-                Browse stays
+                Find flights
               </a>
             </div>
           </div>
@@ -315,20 +283,10 @@ export const DestinationDetailSample = component$(() => {
                 <dd class="font-semibold" style="color:var(--ui-text)">{d.neighborhoods.length}</dd>
               </div>
               <div class="flex items-center justify-between gap-3">
-                <dt style="color:var(--ui-text-muted)">Stays from</dt>
-                <dd class="font-semibold" style="color:var(--ui-text)">
-                  {formatMoney(d.priceFrom)}
-                  <span class="font-normal" style="color:var(--ui-text-muted)"> /night</span>
-                </dd>
-              </div>
-              <div class="flex items-center justify-between gap-3">
                 <dt style="color:var(--ui-text-muted)">Best for</dt>
                 <dd class="text-right font-semibold" style="color:var(--ui-text)">{d.bestFor.join(', ')}</dd>
               </div>
             </dl>
-            <p class="mt-3 text-xs leading-relaxed" style="color:var(--ui-text-muted)">
-              Nightly rates vary by season. Compare total price before booking.
-            </p>
           </aside>
         </div>
       </section>
@@ -339,10 +297,10 @@ export const DestinationDetailSample = component$(() => {
           class="text-2xl font-bold tracking-tight"
           style={`color:var(--ui-text);font-family:${FONT_DISPLAY}`}
         >
-          Where to stay in {d.name}
+          Neighborhoods in {d.name}
         </h2>
         <p class="mt-2 max-w-[72ch] text-sm" style="color:var(--ui-text-muted)">
-          Pick a base by the kind of trip you want. Each area links into stays for that part of {d.name}.
+          The main areas of {d.name}, by the kind of trip you want.
         </p>
 
         <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
@@ -368,13 +326,6 @@ export const DestinationDetailSample = component$(() => {
                 <p class="mt-1 text-sm leading-relaxed" style="color:var(--ui-text-muted)">
                   {n.blurb}
                 </p>
-                <a
-                  href={areaHotelsHref(d, n.name)}
-                  class="mt-3 inline-flex text-sm font-semibold focus:outline-none focus-visible:ring-2"
-                  style="color:var(--ui-primary)"
-                >
-                  Find stays in {n.name} &rarr;
-                </a>
               </div>
             </article>
           ))}
@@ -390,10 +341,10 @@ export const DestinationDetailSample = component$(() => {
           Plan this trip
         </h2>
         <p class="mt-2 max-w-[72ch] text-sm" style="color:var(--ui-text-muted)">
-          Move from reading about {d.name} to booking it. Every step links into a real search with transparent totals.
+          Move from reading about {d.name} to a flight search with transparent totals.
         </p>
 
-        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
           {planTiles.map((tile) => (
             <a
               key={tile.label}
@@ -427,7 +378,7 @@ export const DestinationDetailSample = component$(() => {
           {d.name} planning guide
         </h2>
         <p class="mt-2 max-w-[72ch] text-sm" style="color:var(--ui-text-muted)">
-          Practical answers for planning a stay in {d.name}.
+          Practical answers for planning a trip to {d.name}.
         </p>
 
         <div class="mt-6 grid gap-4 lg:grid-cols-2">
@@ -500,7 +451,7 @@ export const DestinationDetailSample = component$(() => {
         </section>
       ) : null}
 
-      {/* ── Whole-trip handoff ──────────────────────────────────────────────── */}
+      {/* ── Flight search handoff ───────────────────────────────────────────── */}
       <section class="mx-auto mb-24 mt-16 max-w-6xl px-4 lg:mb-16">
         <div
           class="relative isolate overflow-hidden rounded-[var(--ui-radius-lg)] px-6 py-10 md:px-10"
@@ -519,20 +470,18 @@ export const DestinationDetailSample = component$(() => {
             class="mt-2 text-balance text-2xl font-bold md:text-3xl"
             style={`color:#fff;font-family:${FONT_DISPLAY}`}
           >
-            Turn {d.name} into a whole-trip plan
+            Turn {d.name} into a flight search
           </h2>
           <p class="mt-2 max-w-[56ch] text-sm leading-relaxed" style="color:rgba(255,255,255,0.8)">
-            Start anywhere — get inspired in Explore, then search flights, hotels, and car
-            rentals with transparent totals and clear policies.
+            Get inspired in Explore, then search flights with transparent totals and clear
+            policies.
           </p>
 
-          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div class="mt-6 grid gap-3 sm:grid-cols-3">
             {(
               [
                 { label: 'Explore', href: exploreHref(d), sub: `Ideas around ${d.name}` },
                 { label: 'Flights', href: flightsHref(d), sub: `Routes into ${d.airportCode}` },
-                { label: 'Hotels', href: hotelsCityHref(d), sub: 'Stays with clear totals' },
-                { label: 'Car rentals', href: carsCityHref(d), sub: 'Flexible pickup and classes' },
                 { label: 'Destinations', href: '/destinations', sub: 'Browse the full atlas' },
               ] as const
             ).map(({ label, href, sub }) => (
@@ -565,15 +514,15 @@ export const DestinationDetailSample = component$(() => {
               Plan {d.name}
             </div>
             <div class="truncate text-xs" style="color:var(--ui-text-muted)">
-              From {formatMoney(d.priceFrom)}/night · {d.airportCode}
+              Fly into {d.airportCode}
             </div>
           </div>
           <a
-            href={hotelsCityHref(d)}
+            href={flightsHref(d)}
             class="shrink-0 rounded-[var(--ui-radius)] px-5 py-2.5 text-sm font-semibold transition hover:opacity-90 focus:outline-none focus-visible:ring-2"
             style="background:var(--ui-primary);color:var(--ui-on-primary)"
           >
-            Browse stays
+            Find flights
           </a>
         </div>
       </div>

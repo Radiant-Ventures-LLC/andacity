@@ -7,16 +7,14 @@ export const COMPARE_MISMATCH_LOG_PREFIX = '[decision-compare-mismatch]'
 export const canOpenCompare = (savedCount: number) => savedCount >= MIN_COMPARE_ITEMS
 
 export const verticalCompareLabel = (vertical: SavedVertical, count: number) => {
-  if (vertical === 'hotels') return `${count} ${count === 1 ? 'hotel' : 'hotels'} saved`
-  if (vertical === 'cars') return `${count} ${count === 1 ? 'car' : 'cars'} saved`
   return `${count} ${count === 1 ? 'flight' : 'flights'} saved`
 }
 
-export const verticalCompareTitle = (vertical: SavedVertical) => {
-  if (vertical === 'hotels') return 'Compare hotels'
-  if (vertical === 'cars') return 'Compare cars'
-  return 'Compare flights'
+const COMPARE_TITLES: Record<SavedVertical, string> = {
+  flights: 'Compare flights',
 }
+
+export const verticalCompareTitle = (vertical: SavedVertical) => COMPARE_TITLES[vertical]
 
 export const toggleComparedItem = (items: SavedItem[], item: SavedItem) => {
   const exists = items.some((entry) => entry.id === item.id)
@@ -51,8 +49,6 @@ export const isItemCompared = (items: SavedItem[], id: string) => {
 }
 
 export const compareCountLabel = (vertical: SavedVertical, count: number) => {
-  if (vertical === 'hotels') return `${count} ${count === 1 ? 'hotel' : 'hotels'} selected`
-  if (vertical === 'cars') return `${count} ${count === 1 ? 'car' : 'cars'} selected`
   return `${count} ${count === 1 ? 'flight' : 'flights'} selected`
 }
 
@@ -60,28 +56,6 @@ export const compareFieldDefinitions: Record<
   SavedVertical,
   Array<{ key: string; label: string }>
 > = {
-  hotels: [
-    { key: 'price', label: 'Price' },
-    { key: 'location', label: 'Location' },
-    { key: 'stayType', label: 'Stay type' },
-    { key: 'rating', label: 'Guest rating' },
-    { key: 'cancellation', label: 'Cancellation' },
-    { key: 'payment', label: 'Payment' },
-    { key: 'amenities', label: 'Top amenities' },
-    { key: 'availability', label: 'Availability' },
-  ],
-  cars: [
-    { key: 'price', label: 'Price' },
-    { key: 'vehicleClass', label: 'Vehicle class' },
-    { key: 'capacity', label: 'Capacity' },
-    { key: 'transmission', label: 'Transmission' },
-    { key: 'pickup', label: 'Pickup' },
-    { key: 'cancellation', label: 'Cancellation' },
-    { key: 'payment', label: 'Payment' },
-    { key: 'inclusions', label: 'Inclusions' },
-    { key: 'rating', label: 'Rating' },
-    { key: 'availability', label: 'Availability' },
-  ],
   flights: [
     { key: 'price', label: 'Price' },
     { key: 'airline', label: 'Airline' },

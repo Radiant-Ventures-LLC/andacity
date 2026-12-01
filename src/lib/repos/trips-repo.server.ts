@@ -1,49 +1,27 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '~/lib/db/client.server'
 import {
   buildAvailabilityConfidence,
-  evaluateCarAvailabilityContext,
   evaluateFlightAvailabilityContext,
-  evaluateHotelAvailabilityContext,
 } from '~/lib/inventory/availability-confidence'
-import {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-  parseInventoryId,
-} from '~/lib/inventory/inventory-id'
+import { buildFlightInventoryId } from '~/lib/inventory/inventory-id'
 import { detectPriceDrift } from '~/lib/inventory/detectPriceDrift'
 import { buildInventoryFreshness } from '~/lib/inventory/freshness'
 import {
-  buildCarPriceDisplay,
   buildFlightPriceDisplay,
-  buildHotelPriceDisplay,
   mergePriceDisplayMetadata,
-  readStoredPriceDisplayMetadata,
   resolveComparablePriceCents,
   formatMoneyFromCents,
 } from '~/lib/pricing/price-display'
-import { computeDays } from '~/lib/search/car-rentals/dates'
-import { computeNights } from '~/lib/search/hotels/dates'
 import {
   airlines,
   airports,
-  carInventory,
-  carInventoryImages,
-  carLocations,
-  carOffers,
-  carProviders,
-  carVehicleClasses,
   cities,
   flightFares,
   flightItineraries,
   flightRoutes,
   flightSegments,
-  hotelAvailabilitySnapshots,
-  hotelImages,
-  hotelOffers,
-  hotels,
   tripDates,
   tripItemInventorySnapshots,
   tripItems,
@@ -61,11 +39,6 @@ import {
   validateTripItineraryCoherence,
   type TripItineraryValidationItem,
 } from '~/lib/trips/itinerary-coherence'
-import {
-  buildSuggestionExplanation,
-  bundlingSuggestionService,
-} from '~/lib/trips/bundling-suggestion-service.server'
-import { readTripBundlingState } from '~/lib/trips/bundle-explainability'
 import {
   revalidateTripItems,
   TRIP_REVALIDATION_VALIDITY_WINDOW_MS,
@@ -87,15 +60,12 @@ import {
   resolveInventoryRecord,
   resolveInventoryWithSnapshot,
 } from '~/lib/inventory/resolveInventory'
-import { buildTripEditBundleImpact } from '~/lib/trips/bundle-swap-impact'
 import {
   buildTripIntelligenceSummary,
   buildTripRevalidationSummary,
 } from '~/lib/trips/status-aggregation'
 import {
-  buildCarTripItemAvailabilitySnapshot,
   buildFlightTripItemAvailabilitySnapshot,
-  buildHotelTripItemAvailabilitySnapshot,
   buildTripItemInventorySnapshotModel,
 } from '~/lib/trips/trip-persistence-snapshot'
 import {
@@ -105,12 +75,9 @@ import {
   normalizeTripItemSnapshotCore,
   normalizeTripItemSnapshotPriceCents,
 } from '~/lib/trips/trip-item-snapshot'
-import type { TripGapAnalyzerItem } from '~/lib/trips/trip-gap-analyzer'
 import {
   TRIP_ITEM_TYPES,
   type TripAppliedChange,
-  type TripBundlingGap,
-  type TripBundlingSummary,
   type TripChangeSummary,
   type TripEditPreview,
   type TripEditPreviewActionType,
@@ -190,7 +157,6 @@ type UpdateTripMetadataInput = {
 
 type PersistedTripItemInventorySnapshot = {
   providerInventoryId: number | null
-  hotelAvailabilitySnapshotId: number | null
   bookableEntity: BookableEntity | null
   availability: TripItemAvailabilitySnapshot | null
 }
@@ -199,9 +165,7 @@ type ResolvedTripItemSnapshot = {
   itemType: TripItemType
   inventoryId: string
   bookingSessionId: string | null
-  hotelId: number | null
   flightItineraryId: number | null
-  carInventoryId: number | null
   startCityId: number | null
   endCityId: number | null
   startDate: string | null
@@ -238,23 +202,12 @@ type TripItemRecord = {
   imageUrl: string | null
   meta: string[]
   metadata: Record<string, unknown>
-  hotelId: number | null
   flightItineraryId: number | null
-  carInventoryId: number | null
   startCityId: number | null
   endCityId: number | null
   startCityName: string | null
   endCityName: string | null
-  liveHotelExists: boolean
-  liveCarExists: boolean
   liveFlightExists: boolean
-  liveCarAvailabilityStart: string | null
-  liveCarAvailabilityEnd: string | null
-  liveCarMinDays: number | null
-  liveCarMaxDays: number | null
-  liveCarBlockedWeekdays: number[]
-  liveCarLocationType: 'airport' | 'city' | null
-  liveCarLocationName: string | null
   liveFlightServiceDate: string | null
   liveFlightDepartureAt: string | null
   liveFlightArrivalAt: string | null
@@ -480,15 +433,6 @@ const writeTripAutoRebalance = (value: unknown, enabled: boolean) => {
   return metadata
 }
 
-const toIntList = (value: unknown): number[] => {
-  if (!Array.isArray(value)) return []
-
-  return value
-    .map((entry) => Number(entry))
-    .filter((entry) => Number.isFinite(entry))
-    .map((entry) => Math.round(entry))
-}
-
 const normalizeTripStatus = (value: unknown): TripStatus => {
   if (value === 'planning') return 'planning'
   if (value === 'ready') return 'ready'
@@ -573,17 +517,6 @@ const normalizeSnapshotMetadata = (input: {
   }
 }
 
-const resolveStoredProviderInventoryId = (input: {
-  itemType: TripItemType
-  hotelId: number | null
-  flightItineraryId: number | null
-  carInventoryId: number | null
-}) => {
-  if (input.itemType === 'hotel') return input.hotelId
-  if (input.itemType === 'flight') return input.flightItineraryId
-  return input.carInventoryId
-}
-
 const readStoredTripItemBookingSessionId = (input: {
   bookingSessionId?: unknown
   metadata?: unknown
@@ -664,7 +597,6 @@ const toTripItemInventorySnapshotValues = (
   itemType,
   inventoryId,
   providerInventoryId: snapshot.providerInventoryId,
-  hotelAvailabilitySnapshotId: snapshot.hotelAvailabilitySnapshotId,
   bookableEntity: snapshot.bookableEntity || {},
   availabilitySnapshot: snapshot.availability || {},
 })
@@ -690,7 +622,6 @@ const persistTripItemInventorySnapshot = async (
         itemType: values.itemType,
         inventoryId: values.inventoryId,
         providerInventoryId: values.providerInventoryId,
-        hotelAvailabilitySnapshotId: values.hotelAvailabilitySnapshotId,
         bookableEntity: values.bookableEntity,
         availabilitySnapshot: values.availabilitySnapshot,
         updatedAt: new Date(),
@@ -763,13 +694,6 @@ const getPriceDriftCents = (
 }
 
 const summarizePricingGroup = (items: TripItem[]) => {
-  const hasPartialPricing = items.some((item) => {
-    const storedPrice = readStoredPriceDisplayMetadata(item.metadata)
-    if (!storedPrice) return item.itemType === 'hotel' || item.itemType === 'car'
-    if (item.itemType !== 'hotel' && item.itemType !== 'car') return false
-    return storedPrice.baseTotalAmountCents == null
-  })
-
   if (!items.length) {
     return {
       currencyCode: DEFAULT_CURRENCY,
@@ -813,7 +737,7 @@ const summarizePricingGroup = (items: TripItem[]) => {
         ? currentTotalCents - snapshotTotalCents
         : null,
     hasMixedCurrencies,
-    hasPartialPricing,
+    hasPartialPricing: false,
   }
 }
 
@@ -972,219 +896,6 @@ const touchTrip = async (tx: any, tripId: number) => {
     .where(eq(trips.id, tripId))
 }
 
-const resolveHotelTripItem = async (
-  tx: any,
-  candidate: TripItemCandidate,
-): Promise<ResolvedTripItemSnapshot> => {
-  const providerInventoryId = readProviderInventoryId(candidate)
-  if (providerInventoryId == null) {
-    throw new TripRepoError(
-      'inventory_not_found',
-      `Hotel inventory ${candidate.inventoryId} could not be resolved to a provider record.`,
-    )
-  }
-
-  const rows = await tx
-    .select({
-      id: hotels.id,
-      name: hotels.name,
-      neighborhood: hotels.neighborhood,
-      cityId: cities.id,
-      cityName: cities.name,
-      currencyCode: hotels.currencyCode,
-      priceCents: hotels.fromNightlyCents,
-    })
-    .from(hotels)
-    .innerJoin(cities, eq(hotels.cityId, cities.id))
-    .where(eq(hotels.id, providerInventoryId))
-    .limit(1)
-
-  const row = rows[0]
-  if (!row) {
-    throw new TripRepoError(
-      'inventory_not_found',
-      `Hotel inventory ${candidate.inventoryId} was not found.`,
-    )
-  }
-
-  const [availabilityRow] = await tx
-    .select({
-      id: hotelAvailabilitySnapshots.id,
-      checkInStart: hotelAvailabilitySnapshots.checkInStart,
-      checkInEnd: hotelAvailabilitySnapshots.checkInEnd,
-      minNights: hotelAvailabilitySnapshots.minNights,
-      maxNights: hotelAvailabilitySnapshots.maxNights,
-      blockedWeekdays: hotelAvailabilitySnapshots.blockedWeekdays,
-      snapshotAt: hotelAvailabilitySnapshots.snapshotAt,
-    })
-    .from(hotelAvailabilitySnapshots)
-    .where(eq(hotelAvailabilitySnapshots.hotelId, row.id))
-    .orderBy(desc(hotelAvailabilitySnapshots.snapshotAt), desc(hotelAvailabilitySnapshots.id))
-    .limit(1)
-
-  const startDate = toIsoDate(candidate.startDate)
-  const endDate = toIsoDate(candidate.endDate)
-  const fallbackSubtitle = `${row.neighborhood} · ${row.cityName}`
-  const normalizedSnapshot = normalizeSnapshotCore({
-    itemType: 'hotel',
-    inventoryId: candidate.inventoryId,
-    snapshotPriceCents: candidate.priceCents ?? row.priceCents,
-    snapshotCurrencyCode: candidate.currencyCode || row.currencyCode,
-    snapshotTimestamp: new Date(),
-  })
-  const resolved: ResolvedTripItemSnapshot = {
-    itemType: 'hotel',
-    inventoryId: normalizedSnapshot.inventoryId,
-    bookingSessionId: readStoredTripItemBookingSessionId({
-      metadata: candidate.metadata,
-    }),
-    hotelId: row.id,
-    flightItineraryId: null,
-    carInventoryId: null,
-    startCityId: row.cityId,
-    endCityId: row.cityId,
-    startDate,
-    endDate,
-    snapshotPriceCents: normalizedSnapshot.snapshotPriceCents,
-    snapshotCurrencyCode: normalizedSnapshot.snapshotCurrencyCode,
-    snapshotTimestamp: normalizedSnapshot.snapshotTimestamp,
-    title: String(candidate.title || '').trim() || row.name,
-    subtitle: String(candidate.subtitle || '').trim() || fallbackSubtitle,
-    imageUrl: String(candidate.imageUrl || '').trim() || null,
-    meta: normalizeMeta(candidate.meta),
-    metadata: normalizeSnapshotMetadata({
-      itemType: 'hotel',
-      inventoryId: normalizedSnapshot.inventoryId,
-      metadata: candidate.metadata,
-      providerInventoryId,
-    }),
-    inventorySnapshot: {
-      providerInventoryId,
-      hotelAvailabilitySnapshotId: availabilityRow?.id ?? null,
-      bookableEntity: null,
-      availability: buildHotelTripItemAvailabilitySnapshot({
-        hotelAvailabilitySnapshotId: availabilityRow?.id,
-        snapshotTimestamp: availabilityRow?.snapshotAt,
-        checkInStart: availabilityRow?.checkInStart,
-        checkInEnd: availabilityRow?.checkInEnd,
-        minNights: availabilityRow?.minNights,
-        maxNights: availabilityRow?.maxNights,
-        blockedWeekdays: availabilityRow?.blockedWeekdays,
-      }),
-    },
-  }
-
-  resolved.inventorySnapshot.bookableEntity = buildBookableEntitySnapshotFromCandidate({
-    snapshot: resolved,
-  })
-
-  return resolved
-}
-
-const resolveCarTripItem = async (
-  tx: any,
-  candidate: TripItemCandidate,
-): Promise<ResolvedTripItemSnapshot> => {
-  const providerInventoryId = readProviderInventoryId(candidate)
-  if (providerInventoryId == null) {
-    throw new TripRepoError(
-      'inventory_not_found',
-      `Car inventory ${candidate.inventoryId} could not be resolved to a provider record.`,
-    )
-  }
-
-  const rows = await tx
-    .select({
-      id: carInventory.id,
-      cityId: cities.id,
-      cityName: cities.name,
-      providerName: carProviders.name,
-      locationName: carLocations.name,
-      currencyCode: carInventory.currencyCode,
-      priceCents: carInventory.fromDailyCents,
-      availabilityStart: carInventory.availabilityStart,
-      availabilityEnd: carInventory.availabilityEnd,
-      minDays: carInventory.minDays,
-      maxDays: carInventory.maxDays,
-      blockedWeekdays: carInventory.blockedWeekdays,
-      locationType: carLocations.locationType,
-      updatedAt: carInventory.updatedAt,
-    })
-    .from(carInventory)
-    .innerJoin(cities, eq(carInventory.cityId, cities.id))
-    .innerJoin(carProviders, eq(carInventory.providerId, carProviders.id))
-    .innerJoin(carLocations, eq(carInventory.locationId, carLocations.id))
-    .where(eq(carInventory.id, providerInventoryId))
-    .limit(1)
-
-  const row = rows[0]
-  if (!row) {
-    throw new TripRepoError(
-      'inventory_not_found',
-      `Car inventory ${candidate.inventoryId} was not found.`,
-    )
-  }
-
-  const startDate = toIsoDate(candidate.startDate)
-  const endDate = toIsoDate(candidate.endDate)
-  const fallbackSubtitle = `${row.locationName} · ${row.cityName}`
-  const normalizedSnapshot = normalizeSnapshotCore({
-    itemType: 'car',
-    inventoryId: candidate.inventoryId,
-    snapshotPriceCents: candidate.priceCents ?? row.priceCents,
-    snapshotCurrencyCode: candidate.currencyCode || row.currencyCode,
-    snapshotTimestamp: new Date(),
-  })
-  const resolved: ResolvedTripItemSnapshot = {
-    itemType: 'car',
-    inventoryId: normalizedSnapshot.inventoryId,
-    bookingSessionId: readStoredTripItemBookingSessionId({
-      metadata: candidate.metadata,
-    }),
-    hotelId: null,
-    flightItineraryId: null,
-    carInventoryId: row.id,
-    startCityId: row.cityId,
-    endCityId: row.cityId,
-    startDate,
-    endDate,
-    snapshotPriceCents: normalizedSnapshot.snapshotPriceCents,
-    snapshotCurrencyCode: normalizedSnapshot.snapshotCurrencyCode,
-    snapshotTimestamp: normalizedSnapshot.snapshotTimestamp,
-    title: String(candidate.title || '').trim() || row.providerName,
-    subtitle: String(candidate.subtitle || '').trim() || fallbackSubtitle,
-    imageUrl: String(candidate.imageUrl || '').trim() || null,
-    meta: normalizeMeta(candidate.meta),
-    metadata: normalizeSnapshotMetadata({
-      itemType: 'car',
-      inventoryId: normalizedSnapshot.inventoryId,
-      metadata: candidate.metadata,
-      providerInventoryId,
-    }),
-    inventorySnapshot: {
-      providerInventoryId,
-      hotelAvailabilitySnapshotId: null,
-      bookableEntity: null,
-      availability: buildCarTripItemAvailabilitySnapshot({
-        snapshotTimestamp: row.updatedAt,
-        availabilityStart: row.availabilityStart,
-        availabilityEnd: row.availabilityEnd,
-        minDays: row.minDays,
-        maxDays: row.maxDays,
-        blockedWeekdays: row.blockedWeekdays,
-        locationType: row.locationType,
-        locationName: row.locationName,
-      }),
-    },
-  }
-
-  resolved.inventorySnapshot.bookableEntity = buildBookableEntitySnapshotFromCandidate({
-    snapshot: resolved,
-  })
-
-  return resolved
-}
-
 const findCityByAirportCode = async (tx: any, airportCode: string | null | undefined) => {
   const code = String(airportCode || '').trim().toUpperCase()
   if (!/^[A-Z]{3}$/.test(code)) return null
@@ -1243,9 +954,7 @@ const resolveSupplierFlightTripItem = async (
     bookingSessionId: readStoredTripItemBookingSessionId({
       metadata: candidate.metadata,
     }),
-    hotelId: null,
     flightItineraryId: null,
-    carInventoryId: null,
     startCityId: originCity?.id ?? null,
     endCityId: destinationCity?.id ?? null,
     startDate: serviceDate,
@@ -1267,7 +976,6 @@ const resolveSupplierFlightTripItem = async (
     }),
     inventorySnapshot: {
       providerInventoryId: null,
-      hotelAvailabilitySnapshotId: null,
       bookableEntity: entity,
       availability: buildFlightTripItemAvailabilitySnapshot({
         snapshotTimestamp: record.checkedAt,
@@ -1356,9 +1064,7 @@ const resolveFlightTripItem = async (
     bookingSessionId: readStoredTripItemBookingSessionId({
       metadata: candidate.metadata,
     }),
-    hotelId: null,
     flightItineraryId: row.id,
-    carInventoryId: null,
     startCityId: row.originCityId,
     endCityId: row.destinationCityId,
     // Flight inventory is bound to a single service date. Persist the actual
@@ -1381,7 +1087,6 @@ const resolveFlightTripItem = async (
     }),
     inventorySnapshot: {
       providerInventoryId,
-      hotelAvailabilitySnapshotId: null,
       bookableEntity: null,
       availability: buildFlightTripItemAvailabilitySnapshot({
         snapshotTimestamp: row.availabilitySnapshotTimestamp,
@@ -1402,8 +1107,6 @@ const resolveFlightTripItem = async (
 }
 
 const resolveTripItemSnapshot = async (tx: any, candidate: TripItemCandidate) => {
-  if (candidate.itemType === 'hotel') return resolveHotelTripItem(tx, candidate)
-  if (candidate.itemType === 'car') return resolveCarTripItem(tx, candidate)
   return resolveFlightTripItem(tx, candidate)
 }
 
@@ -1473,28 +1176,11 @@ const readTripItems = async (tripId: number): Promise<TripItemRecord[]> => {
       metadata: tripItems.metadata,
       inventorySnapshotId: tripItemInventorySnapshots.id,
       inventorySnapshotProviderInventoryId: tripItemInventorySnapshots.providerInventoryId,
-      inventorySnapshotHotelAvailabilitySnapshotId:
-        tripItemInventorySnapshots.hotelAvailabilitySnapshotId,
       inventorySnapshotBookableEntity: tripItemInventorySnapshots.bookableEntity,
       inventorySnapshotAvailability: tripItemInventorySnapshots.availabilitySnapshot,
-      hotelId: tripItems.hotelId,
       flightItineraryId: tripItems.flightItineraryId,
-      carInventoryId: tripItems.carInventoryId,
       startCityName: startCity.name,
       endCityName: endCity.name,
-      liveHotelId: hotels.id,
-      currentHotelPriceCents: hotels.fromNightlyCents,
-      currentHotelCurrencyCode: hotels.currencyCode,
-      liveCarId: carInventory.id,
-      currentCarPriceCents: carInventory.fromDailyCents,
-      currentCarCurrencyCode: carInventory.currencyCode,
-      liveCarAvailabilityStart: carInventory.availabilityStart,
-      liveCarAvailabilityEnd: carInventory.availabilityEnd,
-      liveCarMinDays: carInventory.minDays,
-      liveCarMaxDays: carInventory.maxDays,
-      liveCarBlockedWeekdays: carInventory.blockedWeekdays,
-      liveCarLocationType: carLocations.locationType,
-      liveCarLocationName: carLocations.name,
       liveFlightId: flightItineraries.id,
       currentFlightPriceCents:
         sql<number | null>`coalesce(${standardFare.priceCents}, ${flightItineraries.basePriceCents})`,
@@ -1516,9 +1202,6 @@ const readTripItems = async (tripId: number): Promise<TripItemRecord[]> => {
       tripItemInventorySnapshots,
       eq(tripItemInventorySnapshots.tripItemId, tripItems.id),
     )
-    .leftJoin(hotels, eq(tripItems.hotelId, hotels.id))
-    .leftJoin(carInventory, eq(tripItems.carInventoryId, carInventory.id))
-    .leftJoin(carLocations, eq(carInventory.locationId, carLocations.id))
     .leftJoin(flightItineraries, eq(tripItems.flightItineraryId, flightItineraries.id))
     .leftJoin(
       standardFare,
@@ -1528,24 +1211,19 @@ const readTripItems = async (tripId: number): Promise<TripItemRecord[]> => {
         eq(standardFare.cabinClass, flightItineraries.cabinClass),
       ),
     )
-    .where(eq(tripItems.tripId, tripId))
+    // Rows of any other item type can remain from before the flights-only
+    // schema until its migration has run. They are left out here.
+    .where(and(eq(tripItems.tripId, tripId), eq(tripItems.itemType, 'flight')))
     .orderBy(asc(tripItems.position), asc(tripItems.id))
 
   return rows.map((row) => {
     const metadata = normalizeMetadata(row.metadata)
-    const comparableCurrentPriceCents =
-      row.itemType === 'hotel'
-        ? resolveComparablePriceCents(row.currentHotelPriceCents, metadata)
-        : row.itemType === 'car'
-          ? resolveComparablePriceCents(row.currentCarPriceCents, metadata)
-          : resolveComparablePriceCents(row.currentFlightPriceCents, metadata)
+    const comparableCurrentPriceCents = resolveComparablePriceCents(
+      row.currentFlightPriceCents,
+      metadata,
+    )
 
-    const currentCurrencyCode =
-      row.itemType === 'hotel'
-        ? row.currentHotelCurrencyCode
-        : row.itemType === 'car'
-          ? row.currentCarCurrencyCode
-          : row.currentFlightCurrencyCode
+    const currentCurrencyCode = row.currentFlightCurrencyCode
 
     const snapshotCurrencyCode = normalizeCurrencyCode(row.snapshotCurrencyCode)
     const normalizedCurrentCurrencyCode = toComparableCurrencyCode(currentCurrencyCode)
@@ -1592,32 +1270,15 @@ const readTripItems = async (tripId: number): Promise<TripItemRecord[]> => {
       imageUrl: row.imageUrl,
       meta: normalizeMeta(row.meta),
       metadata,
-      hotelId: row.hotelId,
       flightItineraryId: row.flightItineraryId,
-      carInventoryId: row.carInventoryId,
       startCityName: row.startCityName,
       endCityName: row.endCityName,
-      liveHotelExists: row.liveHotelId != null,
-      liveCarExists: row.liveCarId != null,
       // Supplier-sourced flights (no seeded itinerary row) are checked through
       // provider revalidation instead of the seeded-table join.
-      liveFlightExists:
-        row.liveFlightId != null || (row.itemType === 'flight' && row.flightItineraryId == null),
-      liveCarAvailabilityStart: row.liveCarAvailabilityStart,
-      liveCarAvailabilityEnd: row.liveCarAvailabilityEnd,
-      liveCarMinDays: row.liveCarMinDays,
-      liveCarMaxDays: row.liveCarMaxDays,
-      liveCarBlockedWeekdays: toIntList(row.liveCarBlockedWeekdays),
-      liveCarLocationType:
-        row.liveCarLocationType === 'airport' || row.liveCarLocationType === 'city'
-          ? row.liveCarLocationType
-          : null,
-      liveCarLocationName: row.liveCarLocationName,
+      liveFlightExists: row.liveFlightId != null || row.flightItineraryId == null,
       liveFlightServiceDate:
         row.liveFlightServiceDate ??
-        (row.itemType === 'flight' && row.flightItineraryId == null
-          ? toIsoDate(row.startDate)
-          : null),
+        (row.flightItineraryId == null ? toIsoDate(row.startDate) : null),
       liveFlightDepartureAt: toOptionalIsoTimestamp(row.liveFlightDepartureAt),
       liveFlightArrivalAt: toOptionalIsoTimestamp(row.liveFlightArrivalAt),
       liveFlightSeatsRemaining:
@@ -1633,14 +1294,7 @@ const readTripItems = async (tripId: number): Promise<TripItemRecord[]> => {
         itemType: row.itemType,
         inventoryId: row.inventoryId,
         providerInventoryId:
-          row.inventorySnapshotProviderInventoryId ||
-          resolveStoredProviderInventoryId({
-            itemType: row.itemType,
-            hotelId: row.hotelId,
-            flightItineraryId: row.flightItineraryId,
-            carInventoryId: row.carInventoryId,
-          }),
-        hotelAvailabilitySnapshotId: row.inventorySnapshotHotelAvailabilitySnapshotId,
+          row.inventorySnapshotProviderInventoryId || row.flightItineraryId,
         bookableEntity: row.inventorySnapshotBookableEntity,
         availabilitySnapshot: row.inventorySnapshotAvailability,
       }),
@@ -1652,12 +1306,7 @@ const readTripItems = async (tripId: number): Promise<TripItemRecord[]> => {
 
 const readTripItemRecordProviderInventoryId = (item: TripItemRecord) =>
   item.inventorySnapshot?.providerInventoryId ||
-  resolveStoredProviderInventoryId({
-    itemType: item.itemType,
-    hotelId: item.hotelId,
-    flightItineraryId: item.flightItineraryId,
-    carInventoryId: item.carInventoryId,
-  }) ||
+  item.flightItineraryId ||
   toPositiveInteger(item.metadata[TRIP_ITEM_PROVIDER_INVENTORY_ID_KEY]) ||
   null
 
@@ -1676,33 +1325,6 @@ const toTripItemRevalidationCandidate = (
   metadata: item.metadata,
   providerInventoryId: readTripItemRecordProviderInventoryId(item),
 })
-
-const hasLegacyTripItemInventoryEncoding = (item: TripItemRecord) => {
-  const parsedInventory = parseInventoryId(String(item.inventoryId || '').trim())
-  if (!parsedInventory) return false
-
-  if (parsedInventory.vertical === 'hotel') {
-    return (
-      !parsedInventory.provider &&
-      !parsedInventory.providerOfferId &&
-      !parsedInventory.ratePlanId &&
-      !parsedInventory.boardType &&
-      !parsedInventory.cancellationPolicy &&
-      parsedInventory.roomType === 'standard'
-    )
-  }
-
-  if (parsedInventory.vertical === 'car') {
-    const providerInventoryId = readTripItemRecordProviderInventoryId(item)
-    return (
-      parsedInventory.vehicleClass === 'standard' &&
-      providerInventoryId != null &&
-      parsedInventory.providerLocationId === String(providerInventoryId)
-    )
-  }
-
-  return false
-}
 
 const buildTripItemSnapshotPriceQuote = (
   item: Pick<TripItemRevalidationCandidate, 'snapshotCurrencyCode' | 'snapshotPriceCents'>,
@@ -1781,9 +1403,7 @@ const resolveTripItemCurrentInventory = async (
 }
 
 const tripItemRevalidationResolver: TripItemRevalidationResolver = {
-  hotel: async ({ item, checkedAt }) => resolveTripItemCurrentInventory(item, checkedAt),
   flight: async ({ item, checkedAt }) => resolveTripItemCurrentInventory(item, checkedAt),
-  car: async ({ item, checkedAt }) => resolveTripItemCurrentInventory(item, checkedAt),
 }
 
 const dedupeIssues = (issues: TripValidationIssue[]) => {
@@ -1809,162 +1429,17 @@ const dedupeIssues = (issues: TripValidationIssue[]) => {
 }
 
 const isLiveInventoryPresent = (item: TripItemRecord) => {
-  if (item.itemType === 'hotel') return item.liveHotelExists
-  if (item.itemType === 'car') return item.liveCarExists
   return item.liveFlightExists
-}
-
-const readLatestHotelAvailabilitySnapshots = async (hotelIds: number[]) => {
-  const ids = Array.from(new Set(hotelIds.filter((hotelId) => hotelId > 0)))
-  if (!ids.length) {
-    return new Map<
-      number,
-      {
-        checkInStart: string
-        checkInEnd: string
-        minNights: number
-        maxNights: number
-        blockedWeekdays: number[]
-        snapshotAt: string
-      }
-    >()
-  }
-
-  const db = getDb()
-  const rows = await db
-    .select({
-      hotelId: hotelAvailabilitySnapshots.hotelId,
-      checkInStart: hotelAvailabilitySnapshots.checkInStart,
-      checkInEnd: hotelAvailabilitySnapshots.checkInEnd,
-      minNights: hotelAvailabilitySnapshots.minNights,
-      maxNights: hotelAvailabilitySnapshots.maxNights,
-      blockedWeekdays: hotelAvailabilitySnapshots.blockedWeekdays,
-      snapshotAt: hotelAvailabilitySnapshots.snapshotAt,
-    })
-    .from(hotelAvailabilitySnapshots)
-    .where(inArray(hotelAvailabilitySnapshots.hotelId, ids))
-    .orderBy(desc(hotelAvailabilitySnapshots.snapshotAt), desc(hotelAvailabilitySnapshots.id))
-
-  const snapshots = new Map<
-    number,
-    {
-      checkInStart: string
-      checkInEnd: string
-      minNights: number
-      maxNights: number
-      blockedWeekdays: number[]
-      snapshotAt: string
-    }
-  >()
-
-  for (const row of rows) {
-    if (snapshots.has(row.hotelId)) continue
-
-    snapshots.set(row.hotelId, {
-      checkInStart: row.checkInStart,
-      checkInEnd: row.checkInEnd,
-      minNights: row.minNights,
-      maxNights: row.maxNights,
-      blockedWeekdays: toIntList(row.blockedWeekdays),
-      snapshotAt: toIsoTimestamp(row.snapshotAt),
-    })
-  }
-
-  return snapshots
 }
 
 const evaluateTripItemAvailability = async (
   items: TripItemRecord[],
   now = new Date(),
 ) => {
-  const hotelSnapshots = await readLatestHotelAvailabilitySnapshots(
-    items.flatMap((item) =>
-      item.itemType === 'hotel' &&
-      item.hotelId &&
-      item.inventorySnapshot?.availability?.itemType !== 'hotel'
-        ? [item.hotelId]
-        : [],
-    ),
-  )
-
   const results = new Map<number, TripItemAvailabilityValidationResult>()
   const normalizedFlightDates = new Map<number, string>()
 
   for (const item of items) {
-    if (item.itemType === 'hotel') {
-      const storedAvailability =
-        item.inventorySnapshot?.availability?.itemType === 'hotel'
-          ? item.inventorySnapshot.availability
-          : null
-      const normalizedStoredAvailability =
-        storedAvailability &&
-        storedAvailability.checkInStart &&
-        storedAvailability.checkInEnd &&
-        storedAvailability.minNights != null &&
-        storedAvailability.maxNights != null
-          ? {
-            checkInStart: storedAvailability.checkInStart,
-            checkInEnd: storedAvailability.checkInEnd,
-            minNights: storedAvailability.minNights,
-            maxNights: storedAvailability.maxNights,
-            blockedWeekdays: storedAvailability.blockedWeekdays,
-          }
-          : null
-
-      results.set(
-        item.id,
-        validateTripItemAvailability(
-          {
-            itemType: 'hotel',
-            itemId: item.id,
-            title: item.title,
-            startDate: item.startDate,
-            endDate: item.endDate,
-            inventoryExists: item.liveHotelExists,
-            availabilitySnapshot: normalizedStoredAvailability
-              ? normalizedStoredAvailability
-              : item.hotelId
-                ? (hotelSnapshots.get(item.hotelId) || null)
-                : null,
-          },
-          now,
-        ),
-      )
-      continue
-    }
-
-    if (item.itemType === 'car') {
-      results.set(
-        item.id,
-        validateTripItemAvailability(
-          {
-            itemType: 'car',
-            itemId: item.id,
-            title: item.title,
-            startDate: item.startDate,
-            endDate: item.endDate,
-            inventoryExists: item.liveCarExists,
-            availability:
-              item.liveCarExists &&
-                item.liveCarAvailabilityStart &&
-                item.liveCarAvailabilityEnd &&
-                item.liveCarMinDays != null &&
-                item.liveCarMaxDays != null
-                ? {
-                  availabilityStart: item.liveCarAvailabilityStart,
-                  availabilityEnd: item.liveCarAvailabilityEnd,
-                  minDays: item.liveCarMinDays,
-                  maxDays: item.liveCarMaxDays,
-                  blockedWeekdays: item.liveCarBlockedWeekdays,
-                }
-                : null,
-          },
-          now,
-        ),
-      )
-      continue
-    }
-
     const liveServiceDate = toIsoDate(item.liveFlightServiceDate)
     if (liveServiceDate && (item.startDate !== liveServiceDate || item.endDate !== liveServiceDate)) {
       item.startDate = liveServiceDate
@@ -2206,11 +1681,7 @@ const resolveTripItemRevalidation = async (
   for (const item of items) {
     const cached = readStoredTripItemRevalidation(item.metadata)
     const isFresh = isStoredTripItemRevalidationFresh(cached, now)
-    const shouldRefresh =
-      mode === 'force' ||
-      hasLegacyTripItemInventoryEncoding(item) ||
-      !isFresh ||
-      !isLiveInventoryPresent(item)
+    const shouldRefresh = mode === 'force' || !isFresh || !isLiveInventoryPresent(item)
 
     if (cached && !shouldRefresh) {
       resolved.set(item.id, toResolvedTripItemRevalidation(item, cached))
@@ -2241,12 +1712,7 @@ const resolveTripItemRevalidationPreview = async (
     const cached = readStoredTripItemRevalidation(item.metadata)
     const isFresh = isStoredTripItemRevalidationFresh(cached, now)
 
-    if (
-      cached &&
-      isFresh &&
-      isLiveInventoryPresent(item) &&
-      !hasLegacyTripItemInventoryEncoding(item)
-    ) {
+    if (cached && isFresh && isLiveInventoryPresent(item)) {
       resolved.set(item.id, toResolvedTripItemRevalidation(item, cached))
       continue
     }
@@ -2294,23 +1760,6 @@ const toItineraryValidationItem = (
   liveFlightServiceDate: item.liveFlightServiceDate,
   liveFlightDepartureAt: item.liveFlightDepartureAt,
   liveFlightArrivalAt: item.liveFlightArrivalAt,
-  liveCarLocationType: item.liveCarLocationType,
-})
-
-const toTripGapAnalyzerItem = (item: TripItemRecord): TripGapAnalyzerItem => ({
-  id: item.id,
-  itemType: item.itemType,
-  position: item.position,
-  title: item.title,
-  startDate: item.startDate,
-  endDate: item.endDate,
-  startCityId: item.startCityId,
-  endCityId: item.endCityId,
-  startCityName: item.startCityName,
-  endCityName: item.endCityName,
-  flightServiceDate: item.liveFlightServiceDate,
-  flightItineraryType: item.liveFlightItineraryType,
-  carLocationType: item.liveCarLocationType,
 })
 
 const getIssuesForTripItem = (
@@ -2475,36 +1924,16 @@ const toTripItem = (
   const resolvedAvailability =
     availability ||
     validateTripItemAvailability(
-      item.itemType === 'hotel'
-        ? {
-          itemType: 'hotel',
-          itemId: item.id,
-          title: item.title,
-          startDate: item.startDate,
-          endDate: item.endDate,
-          inventoryExists: item.liveHotelExists,
-          availabilitySnapshot: null,
-        }
-        : item.itemType === 'car'
-          ? {
-            itemType: 'car',
-            itemId: item.id,
-            title: item.title,
-            startDate: item.startDate,
-            endDate: item.endDate,
-            inventoryExists: item.liveCarExists,
-            availability: null,
-          }
-          : {
-            itemType: 'flight',
-            itemId: item.id,
-            title: item.title,
-            startDate: item.startDate,
-            endDate: item.endDate,
-            inventoryExists: item.liveFlightExists,
-            serviceDate: item.liveFlightServiceDate,
-            seatsRemaining: item.liveFlightSeatsRemaining,
-          },
+      {
+        itemType: 'flight',
+        itemId: item.id,
+        title: item.title,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        inventoryExists: item.liveFlightExists,
+        serviceDate: item.liveFlightServiceDate,
+        seatsRemaining: item.liveFlightSeatsRemaining,
+      },
       new Date(),
     )
   const resolvedRevalidation =
@@ -2564,11 +1993,7 @@ const toTripItem = (
     issues,
     startCityName: item.startCityName,
     endCityName: item.endCityName,
-    liveCarLocationType: item.liveCarLocationType,
-    liveCarLocationName: item.liveCarLocationName,
-    hotelId: item.hotelId,
     flightItineraryId: item.flightItineraryId,
-    carInventoryId: item.carInventoryId,
     liveFlightServiceDate: item.liveFlightServiceDate,
     liveFlightDepartureAt: item.liveFlightDepartureAt,
     liveFlightArrivalAt: item.liveFlightArrivalAt,
@@ -2608,7 +2033,6 @@ const summarizeTrip = (input: {
   items: TripItem[]
   revalidation: TripRevalidationSummary
   intelligence: TripIntelligenceSummary
-  bundling: TripBundlingSummary
 }): TripDetails => {
   const pricing = buildTripPricingSummary(input.items)
   const currencyCode =
@@ -2665,7 +2089,6 @@ const summarizeTrip = (input: {
     pricing,
     revalidation: input.revalidation,
     intelligence: input.intelligence,
-    bundling: input.bundling,
     items: input.items,
   }
 }
@@ -2675,20 +2098,7 @@ const cloneTripItemInventorySnapshot = (
 ): TripItemInventorySnapshot | null => {
   if (!snapshot) return null
 
-  const availability =
-    snapshot.availability == null
-      ? null
-      : snapshot.availability.itemType === 'hotel'
-        ? {
-          ...snapshot.availability,
-          blockedWeekdays: [...snapshot.availability.blockedWeekdays],
-        }
-        : snapshot.availability.itemType === 'car'
-          ? {
-            ...snapshot.availability,
-            blockedWeekdays: [...snapshot.availability.blockedWeekdays],
-          }
-          : { ...snapshot.availability }
+  const availability = snapshot.availability == null ? null : { ...snapshot.availability }
 
   return {
     ...snapshot,
@@ -2704,7 +2114,6 @@ const cloneTripItemRecord = (item: TripItemRecord): TripItemRecord => ({
   ...item,
   meta: [...item.meta],
   metadata: { ...item.metadata },
-  liveCarBlockedWeekdays: [...item.liveCarBlockedWeekdays],
   inventorySnapshot: cloneTripItemInventorySnapshot(item.inventorySnapshot),
 })
 
@@ -2716,9 +2125,7 @@ const toTripRollbackItemSnapshot = (
   inventoryId: item.inventoryId,
   bookingSessionId: item.bookingSessionId,
   position: item.position,
-  hotelId: item.hotelId,
   flightItineraryId: item.flightItineraryId,
-  carInventoryId: item.carInventoryId,
   startCityId: item.startCityId,
   endCityId: item.endCityId,
   startDate: item.startDate,
@@ -2733,7 +2140,6 @@ const toTripRollbackItemSnapshot = (
   inventorySnapshot: item.inventorySnapshot
     ? {
       providerInventoryId: item.inventorySnapshot.providerInventoryId,
-      hotelAvailabilitySnapshotId: item.inventorySnapshot.hotelAvailabilitySnapshotId,
       bookableEntity:
         item.inventorySnapshot.bookableEntity &&
         typeof globalThis.structuredClone === 'function'
@@ -2811,19 +2217,8 @@ const buildTripDetailsFromRecords = async (
       revalidationByItemId.get(item.id)?.result,
     ),
   )
-  const pricing = buildTripPricingSummary(items)
   const revalidation = buildTripRevalidationSummary({ items })
   const intelligence = buildTripIntelligenceSummary({ items })
-  const bundling = await bundlingSuggestionService.buildTripBundlingSummary({
-    tripStartDate: base.startDate,
-    tripEndDate: base.endDate,
-    items: workingItems.map(toTripGapAnalyzerItem),
-    pricing: {
-      currencyCode: pricing.currencyCode,
-      snapshotTotalCents: pricing.snapshotTotalCents,
-      hasMixedCurrencies: pricing.hasMixedCurrencies,
-    },
-  })
 
   return summarizeTrip({
     id: base.id,
@@ -2839,7 +2234,6 @@ const buildTripDetailsFromRecords = async (
     items,
     revalidation,
     intelligence,
-    bundling,
   })
 }
 
@@ -2850,18 +2244,14 @@ const resolveRecordDayKey = (item: Pick<TripItemRecord, 'liveFlightServiceDate' 
 const resolveRecordSortTimestamp = (
   item: Pick<
     TripItemRecord,
-    'itemType' | 'liveFlightDepartureAt' | 'liveFlightArrivalAt' | 'liveFlightServiceDate' | 'startDate'
+    'liveFlightDepartureAt' | 'liveFlightArrivalAt' | 'liveFlightServiceDate'
   >,
 ) => {
-  if (item.itemType === 'flight') {
-    return (
-      item.liveFlightDepartureAt ||
-      item.liveFlightArrivalAt ||
-      (item.liveFlightServiceDate ? `${item.liveFlightServiceDate}T00:00:00.000Z` : null)
-    )
-  }
-
-  return item.startDate ? `${item.startDate}T00:00:00.000Z` : null
+  return (
+    item.liveFlightDepartureAt ||
+    item.liveFlightArrivalAt ||
+    (item.liveFlightServiceDate ? `${item.liveFlightServiceDate}T00:00:00.000Z` : null)
+  )
 }
 
 const compareTripItemRecordsBySchedule = (left: TripItemRecord, right: TripItemRecord) => {
@@ -2920,106 +2310,10 @@ const readCandidatePreviewString = (value: unknown) => {
   return text || null
 }
 
-const readCandidatePreviewLocationType = (value: unknown): 'airport' | 'city' | null => {
-  return value === 'airport' || value === 'city' ? value : null
-}
-
-const resolveReplacementInventoryId = (
-  item: Pick<TripItemRecord, 'itemType' | 'hotelId' | 'flightItineraryId' | 'carInventoryId'>,
-) => {
-  if (item.itemType === 'hotel') return item.hotelId
-  if (item.itemType === 'flight') return item.flightItineraryId
-  return item.carInventoryId
-}
-
-const getBundlingPriorityFromGapType = (
-  gapType: TripBundlingGap['gapType'] | null,
-): TripBundlingGap['priority'] => {
-  if (gapType === 'missing_return_flight' || gapType === 'missing_lodging') {
-    return 'high'
-  }
-  if (
-    gapType === 'arrival_ground_transport' ||
-    gapType === 'missing_car_rental' ||
-    gapType === 'intercity_transfer_gap'
-  ) {
-    return 'medium'
-  }
-  return 'low'
-}
-
-const buildReplacementBundleGap = (
-  item: TripItemRecord,
-): TripBundlingGap | null => {
-  const bundleState = readTripBundlingState(item.metadata)
-  if (!bundleState) return null
-
-  const context = bundleState.context
-  const gapType =
-    bundleState.gapType ||
-    (item.itemType === 'hotel'
-      ? 'missing_lodging'
-      : item.itemType === 'car'
-        ? 'missing_car_rental'
-        : 'intercity_transfer_gap')
-
-  return {
-    id: bundleState.gapId || `bundle-override:${item.id}`,
-    gapType,
-    priority: context?.priority || getBundlingPriorityFromGapType(gapType),
-    targetItemType: item.itemType,
-    title:
-      context?.title ||
-      (item.itemType === 'hotel'
-        ? 'Swap bundled hotel'
-        : item.itemType === 'car'
-          ? 'Swap bundled car'
-          : 'Swap bundled flight'),
-    description:
-      context?.description ||
-      (item.itemType === 'hotel'
-        ? `Keep lodging coverage in ${item.startCityName || item.endCityName || 'this city'} without rebuilding the rest of the trip.`
-        : item.itemType === 'car'
-          ? `Keep ground transport coverage in ${item.startCityName || item.endCityName || 'this city'} without rebuilding the bundle.`
-          : `Keep this travel leg between ${item.startCityName || 'the current city'} and ${item.endCityName || 'the next city'} without rebuilding the bundle.`),
-    startDate: context?.startDate || item.startDate,
-    endDate: context?.endDate || item.endDate,
-    cityId: context?.cityId ?? item.startCityId ?? item.endCityId,
-    cityName: context?.cityName || item.startCityName || item.endCityName,
-    originCityId: context?.originCityId ?? item.startCityId,
-    originCityName: context?.originCityName || item.startCityName,
-    destinationCityId: context?.destinationCityId ?? item.endCityId,
-    destinationCityName: context?.destinationCityName || item.endCityName,
-    relatedItemIds: bundleState.relatedItemIds,
-  }
-}
-
 const resolveReplacementPriceDisplay = (input: {
-  itemType: TripItemType
   priceCents: number
   currencyCode: string
-  startDate: string | null
-  endDate: string | null
 }) => {
-  if (input.itemType === 'hotel') {
-    return buildHotelPriceDisplay({
-      currencyCode: input.currencyCode,
-      nightlyRate: input.priceCents / 100,
-      nights: computeNights(input.startDate, input.endDate),
-    })
-  }
-
-  if (input.itemType === 'car') {
-    return buildCarPriceDisplay({
-      currencyCode: input.currencyCode,
-      dailyRate: input.priceCents / 100,
-      days:
-        input.startDate && input.endDate
-          ? computeDays(input.startDate, input.endDate)
-          : null,
-    })
-  }
-
   return buildFlightPriceDisplay({
     currencyCode: input.currencyCode,
     fare: input.priceCents / 100,
@@ -3033,81 +2327,6 @@ const resolveDisplayedReplacementBaseCents = (
 ) =>
   Math.round((input.baseTotalAmount ?? input.baseAmount ?? 0) * 100) ||
   Math.max(0, Math.round(fallbackPriceCents))
-
-const buildReplacementCandidateMetadata = (input: {
-  item: TripItemRecord
-  inventoryId: number
-  previewMetadata: Record<string, unknown>
-  currencyCode: string
-  startDate: string | null
-  endDate: string | null
-  displayedBaseCents: number
-  priceDisplay: ReturnType<typeof resolveReplacementPriceDisplay>
-  availabilityConfidence: ReturnType<typeof buildAvailabilityConfidence>
-  explainability: {
-    cheapestExactMatchPriceCents: number | null
-    preferredLocationType: 'airport' | 'city' | null
-    selectedLocationType: 'airport' | 'city' | null
-  }
-}) => {
-  const baseMetadata = mergePriceDisplayMetadata(
-    input.previewMetadata,
-    input.item.itemType,
-    input.priceDisplay,
-  )
-  const gap = buildReplacementBundleGap(input.item)
-  if (!gap) return baseMetadata
-
-  const existingBundleState = readTripBundlingState(input.item.metadata)
-  const explanation = buildSuggestionExplanation({
-    gap,
-    itemType: input.item.itemType,
-    startDate: input.startDate,
-    endDate: input.endDate,
-    cityName: gap.cityName,
-    tripPricing: null,
-    inventory: {
-      currencyCode: input.currencyCode,
-      serviceDate:
-        input.item.itemType === 'flight' ? input.startDate || input.endDate : null,
-      availabilityConfidence: input.availabilityConfidence,
-      explainability: input.explainability,
-    },
-    displayedBaseCents: input.displayedBaseCents,
-  })
-
-  return {
-    ...baseMetadata,
-    smartBundling: {
-      generatedAt: new Date().toISOString(),
-      gapId: existingBundleState?.gapId || gap.id,
-      gapType: gap.gapType,
-      relatedItemIds: gap.relatedItemIds,
-      suggestionType: existingBundleState?.suggestionType || null,
-      selectionMode: 'manual_override',
-      manualOverride: true,
-      originalInventoryId:
-        existingBundleState?.originalInventoryId ||
-        resolveReplacementInventoryId(input.item),
-      currentInventoryId: input.inventoryId,
-      context: {
-        priority: gap.priority,
-        itemType: gap.targetItemType,
-        title: gap.title,
-        description: gap.description,
-        startDate: gap.startDate,
-        endDate: gap.endDate,
-        cityId: gap.cityId,
-        cityName: gap.cityName,
-        originCityId: gap.originCityId,
-        originCityName: gap.originCityName,
-        destinationCityId: gap.destinationCityId,
-        destinationCityName: gap.destinationCityName,
-      },
-      explanation,
-    },
-  }
-}
 
 const buildReplacementTripItemRecord = async (
   tx: any,
@@ -3158,23 +2377,12 @@ const buildReplacementTripItemRecord = async (
     imageUrl: snapshot.imageUrl,
     meta: snapshot.meta,
     metadata,
-    hotelId: snapshot.hotelId,
     flightItineraryId: snapshot.flightItineraryId,
-    carInventoryId: snapshot.carInventoryId,
     startCityId: snapshot.startCityId,
     endCityId: snapshot.endCityId,
-    startCityName: snapshot.itemType === 'flight' ? existingItem.startCityName : existingItem.startCityName,
-    endCityName: snapshot.itemType === 'flight' ? existingItem.endCityName : existingItem.endCityName,
-    liveHotelExists: snapshot.itemType === 'hotel',
-    liveCarExists: snapshot.itemType === 'car',
-    liveFlightExists: snapshot.itemType === 'flight',
-    liveCarAvailabilityStart: readCandidatePreviewString(previewMetadata.previewAvailabilityStart),
-    liveCarAvailabilityEnd: readCandidatePreviewString(previewMetadata.previewAvailabilityEnd),
-    liveCarMinDays: readCandidatePreviewNumber(previewMetadata.previewMinDays),
-    liveCarMaxDays: readCandidatePreviewNumber(previewMetadata.previewMaxDays),
-    liveCarBlockedWeekdays: toIntList(previewMetadata.previewBlockedWeekdays),
-    liveCarLocationType: readCandidatePreviewLocationType(previewMetadata.previewLocationType),
-    liveCarLocationName: readCandidatePreviewString(previewMetadata.previewLocationName),
+    startCityName: existingItem.startCityName,
+    endCityName: existingItem.endCityName,
+    liveFlightExists: true,
     liveFlightServiceDate:
       readCandidatePreviewString(previewMetadata.previewFlightServiceDate) || snapshot.startDate,
     liveFlightDepartureAt: toOptionalIsoTimestamp(
@@ -3193,636 +2401,11 @@ const buildReplacementTripItemRecord = async (
       itemType: snapshot.itemType,
       inventoryId: snapshot.inventoryId,
       providerInventoryId: snapshot.inventorySnapshot.providerInventoryId,
-      hotelAvailabilitySnapshotId: snapshot.inventorySnapshot.hotelAvailabilitySnapshotId,
       bookableEntity: snapshot.inventorySnapshot.bookableEntity,
       availabilitySnapshot: snapshot.inventorySnapshot.availability,
     }),
     updatedAt: new Date().toISOString(),
   }
-}
-
-const readPrimaryHotelImages = async (hotelIds: number[]) => {
-  const ids = Array.from(new Set(hotelIds.filter((hotelId) => hotelId > 0)))
-  if (!ids.length) return new Map<number, string>()
-
-  const db = getDb()
-  const rows = await db
-    .select({
-      hotelId: hotelImages.hotelId,
-      url: hotelImages.url,
-      sortOrder: hotelImages.sortOrder,
-      imageId: hotelImages.id,
-    })
-    .from(hotelImages)
-    .where(inArray(hotelImages.hotelId, ids))
-    .orderBy(asc(hotelImages.hotelId), asc(hotelImages.sortOrder), asc(hotelImages.id))
-
-  const byHotelId = new Map<number, string>()
-  for (const row of rows) {
-    if (!byHotelId.has(row.hotelId)) {
-      byHotelId.set(row.hotelId, row.url)
-    }
-  }
-
-  return byHotelId
-}
-
-const readPrimaryCarImages = async (inventoryIds: number[]) => {
-  const ids = Array.from(new Set(inventoryIds.filter((inventoryId) => inventoryId > 0)))
-  if (!ids.length) return new Map<number, string>()
-
-  const db = getDb()
-  const rows = await db
-    .select({
-      inventoryId: carInventoryImages.inventoryId,
-      url: carInventoryImages.url,
-      sortOrder: carInventoryImages.sortOrder,
-      imageId: carInventoryImages.id,
-    })
-    .from(carInventoryImages)
-    .where(inArray(carInventoryImages.inventoryId, ids))
-    .orderBy(
-      asc(carInventoryImages.inventoryId),
-      asc(carInventoryImages.sortOrder),
-      asc(carInventoryImages.id),
-    )
-
-  const byInventoryId = new Map<number, string>()
-  for (const row of rows) {
-    if (!byInventoryId.has(row.inventoryId)) {
-      byInventoryId.set(row.inventoryId, row.url)
-    }
-  }
-
-  return byInventoryId
-}
-
-type HotelReplacementOfferRow = {
-  hotelId: number
-  externalOfferId: string
-  name: string
-  sleeps: number
-  beds: string
-  sizeSqft: number
-  priceNightlyCents: number
-  currencyCode: string
-  refundable: boolean
-  payLater: boolean
-  badges: string[]
-  features: string[]
-}
-
-type CarReplacementOfferRow = {
-  inventoryId: number
-  name: string
-  vehicleClassKey: string
-  vehicleClassCategory: string
-  transmission: 'automatic' | 'manual'
-  seats: number
-  doors: number
-  bagsLabel: string
-  airConditioning: boolean
-  priceDailyCents: number
-  currencyCode: string
-  freeCancellation: boolean
-  payAtCounter: boolean
-  badges: string[]
-  features: string[]
-}
-
-const readReplacementHotelOccupancy = (item: TripItemRecord) => {
-  const entity = item.inventorySnapshot?.bookableEntity
-  if (entity?.vertical !== 'hotel') return null
-  return entity.bookingContext.occupancy
-}
-
-const readReplacementCarVehicleClass = (item: TripItemRecord) => {
-  const entity = item.inventorySnapshot?.bookableEntity
-  if (entity?.vertical !== 'car') return null
-  return entity.bookingContext.vehicleClass
-}
-
-const buildHotelReplacementOfferMap = async (hotelIds: number[]) => {
-  const ids = Array.from(new Set(hotelIds.filter((hotelId) => hotelId > 0)))
-  if (!ids.length) return new Map<number, HotelReplacementOfferRow[]>()
-
-  const db = getDb()
-  const rows = await db
-    .select({
-      hotelId: hotelOffers.hotelId,
-      externalOfferId: hotelOffers.externalOfferId,
-      name: hotelOffers.name,
-      sleeps: hotelOffers.sleeps,
-      beds: hotelOffers.beds,
-      sizeSqft: hotelOffers.sizeSqft,
-      priceNightlyCents: hotelOffers.priceNightlyCents,
-      currencyCode: hotelOffers.currencyCode,
-      refundable: hotelOffers.refundable,
-      payLater: hotelOffers.payLater,
-      badges: hotelOffers.badges,
-      features: hotelOffers.features,
-    })
-    .from(hotelOffers)
-    .where(inArray(hotelOffers.hotelId, ids))
-    .orderBy(
-      asc(hotelOffers.hotelId),
-      asc(hotelOffers.priceNightlyCents),
-      asc(hotelOffers.externalOfferId),
-    )
-
-  const offersByHotelId = new Map<number, HotelReplacementOfferRow[]>()
-  for (const row of rows) {
-    const existing = offersByHotelId.get(row.hotelId)
-    const normalizedRow = row satisfies HotelReplacementOfferRow
-
-    if (existing) {
-      existing.push(normalizedRow)
-      continue
-    }
-
-    offersByHotelId.set(row.hotelId, [normalizedRow])
-  }
-
-  return offersByHotelId
-}
-
-const selectHotelReplacementOffer = (
-  offers: HotelReplacementOfferRow[],
-  occupancy: number,
-) => {
-  return (
-    offers.find((offer) => offer.sleeps >= occupancy) ||
-    offers[0] ||
-    null
-  )
-}
-
-const buildCarReplacementOfferMap = async (inventoryIds: number[]) => {
-  const ids = Array.from(new Set(inventoryIds.filter((inventoryId) => inventoryId > 0)))
-  if (!ids.length) return new Map<number, CarReplacementOfferRow[]>()
-
-  const db = getDb()
-  const rows = await db
-    .select({
-      inventoryId: carOffers.inventoryId,
-      name: carOffers.name,
-      vehicleClassKey: carVehicleClasses.key,
-      vehicleClassCategory: carVehicleClasses.category,
-      transmission: carOffers.transmission,
-      seats: carOffers.seats,
-      doors: carOffers.doors,
-      bagsLabel: carOffers.bagsLabel,
-      airConditioning: carOffers.airConditioning,
-      priceDailyCents: carOffers.priceDailyCents,
-      currencyCode: carOffers.currencyCode,
-      freeCancellation: carOffers.freeCancellation,
-      payAtCounter: carOffers.payAtCounter,
-      badges: carOffers.badges,
-      features: carOffers.features,
-    })
-    .from(carOffers)
-    .innerJoin(carVehicleClasses, eq(carOffers.vehicleClassId, carVehicleClasses.id))
-    .where(inArray(carOffers.inventoryId, ids))
-    .orderBy(
-      asc(carOffers.inventoryId),
-      asc(carOffers.priceDailyCents),
-      asc(carOffers.id),
-    )
-
-  const offersByInventoryId = new Map<number, CarReplacementOfferRow[]>()
-  for (const row of rows) {
-    const existing = offersByInventoryId.get(row.inventoryId)
-    const normalizedRow = row satisfies CarReplacementOfferRow
-
-    if (existing) {
-      existing.push(normalizedRow)
-      continue
-    }
-
-    offersByInventoryId.set(row.inventoryId, [normalizedRow])
-  }
-
-  return offersByInventoryId
-}
-
-const selectCarReplacementOffer = (
-  offers: CarReplacementOfferRow[],
-  preferredVehicleClass: string | null,
-) => {
-  const normalizedPreferred = String(preferredVehicleClass || '').trim()
-  return (
-    (normalizedPreferred
-      ? offers.find((offer) => offer.vehicleClassKey === normalizedPreferred)
-      : null) ||
-    offers[0] ||
-    null
-  )
-}
-
-const buildHotelReplacementOptions = async (item: TripItemRecord): Promise<TripItemReplacementOption[]> => {
-  if (!item.startCityId) return []
-
-  const db = getDb()
-  const conditions = [eq(hotels.cityId, item.startCityId)]
-  if (item.hotelId) {
-    conditions.push(sql`${hotels.id} <> ${item.hotelId}`)
-  }
-
-  const rows = await db
-    .select({
-      id: hotels.id,
-      name: hotels.name,
-      neighborhood: hotels.neighborhood,
-      cityName: cities.name,
-      stars: hotels.stars,
-      rating: hotels.rating,
-      priceCents: hotels.fromNightlyCents,
-      currencyCode: hotels.currencyCode,
-      freeCancellation: hotels.freeCancellation,
-      payLater: hotels.payLater,
-    })
-    .from(hotels)
-    .innerJoin(cities, eq(hotels.cityId, cities.id))
-    .where(and(...conditions))
-    .orderBy(desc(hotels.rating), asc(hotels.fromNightlyCents), asc(hotels.id))
-    .limit(12)
-
-  const imageByHotelId = await readPrimaryHotelImages(rows.map((row) => row.id))
-  const offersByHotelId = await buildHotelReplacementOfferMap(rows.map((row) => row.id))
-  const availabilityByHotelId = await readLatestHotelAvailabilitySnapshots(
-    rows.map((row) => row.id),
-  )
-  const nights = computeNights(item.startDate, item.endDate)
-  const desiredOccupancy = Math.max(1, readReplacementHotelOccupancy(item) || 2)
-  const exactMatchPriceCents = rows
-    .flatMap((row) => {
-      const selectedOffer = selectHotelReplacementOffer(
-        offersByHotelId.get(row.id) || [],
-        desiredOccupancy,
-      )
-      if (!selectedOffer) return []
-
-      const availability = availabilityByHotelId.get(row.id) || null
-      const assessment = evaluateHotelAvailabilityContext({
-        availability: availability
-          ? {
-            checkInStart: availability.checkInStart,
-            checkInEnd: availability.checkInEnd,
-            minNights: availability.minNights,
-            maxNights: availability.maxNights,
-            blockedWeekdays: availability.blockedWeekdays,
-          }
-          : null,
-        checkIn: item.startDate,
-        checkOut: item.endDate,
-      })
-
-      return assessment.match === 'exact' && assessment.unavailable !== true
-        ? [
-          Math.max(
-            0,
-            Math.round(
-              selectedOffer.priceNightlyCents * Math.max(nights || 1, 1),
-            ),
-          ),
-        ]
-        : []
-    })
-    .sort((left, right) => left - right)[0] ?? null
-
-  return rows.flatMap((row) => {
-    const selectedOffer = selectHotelReplacementOffer(
-      offersByHotelId.get(row.id) || [],
-      desiredOccupancy,
-    )
-    if (!selectedOffer) return []
-
-    const availability = availabilityByHotelId.get(row.id) || null
-    const freshness = availability
-      ? buildInventoryFreshness({
-        checkedAt: availability.snapshotAt,
-        profile: 'inventory_snapshot',
-      })
-      : null
-    const assessment = evaluateHotelAvailabilityContext({
-      availability: availability
-        ? {
-          checkInStart: availability.checkInStart,
-          checkInEnd: availability.checkInEnd,
-          minNights: availability.minNights,
-          maxNights: availability.maxNights,
-          blockedWeekdays: availability.blockedWeekdays,
-        }
-        : null,
-      checkIn: item.startDate,
-      checkOut: item.endDate,
-    })
-    if (assessment.unavailable) return []
-
-    const availabilityConfidence = buildAvailabilityConfidence({
-      freshness,
-      ...assessment,
-    })
-    const nightlyPriceCents = selectedOffer.priceNightlyCents
-    const meta = [
-      `${row.stars}-star stay`,
-      `Rated ${row.rating}`,
-      selectedOffer.name,
-      selectedOffer.refundable || row.freeCancellation ? 'Free cancellation' : null,
-      selectedOffer.payLater || row.payLater ? 'Pay later' : null,
-    ].filter((entry): entry is string => Boolean(entry))
-    const imageUrl = imageByHotelId.get(row.id) || null
-    const priceDisplay = resolveReplacementPriceDisplay({
-      itemType: 'hotel',
-      priceCents: nightlyPriceCents,
-      currencyCode: selectedOffer.currencyCode,
-      startDate: item.startDate,
-      endDate: item.endDate,
-    })
-    const displayedBaseCents = resolveDisplayedReplacementBaseCents(
-      priceDisplay,
-      nightlyPriceCents,
-    )
-    const previewMetadata = {
-      previewCurrentPriceCents: displayedBaseCents,
-      previewCurrentCurrencyCode: selectedOffer.currencyCode,
-    }
-    const metadata = buildReplacementCandidateMetadata({
-      item,
-      inventoryId: row.id,
-      previewMetadata,
-      currencyCode: selectedOffer.currencyCode,
-      startDate: item.startDate,
-      endDate: item.endDate,
-      displayedBaseCents,
-      priceDisplay,
-      availabilityConfidence,
-      explainability: {
-        cheapestExactMatchPriceCents: exactMatchPriceCents,
-        preferredLocationType: null,
-        selectedLocationType: null,
-      },
-    })
-    const inventoryId = buildHotelInventoryId({
-      hotelId: row.id,
-      checkInDate: item.startDate || '1970-01-01',
-      checkOutDate: item.endDate || item.startDate || '1970-01-02',
-      roomType: selectedOffer.name,
-      occupancy: desiredOccupancy,
-    })
-    const reasons = [
-      'Same city',
-      item.startDate && item.endDate
-        ? 'Keeps current stay dates'
-        : 'Dates can stay unchanged',
-      `Sleeps ${selectedOffer.sleeps}`,
-      nights != null ? `${nights} night${nights === 1 ? '' : 's'}` : null,
-      availabilityConfidence.degraded ? availabilityConfidence.supportText : null,
-    ].filter((entry): entry is string => Boolean(entry))
-
-    return [{
-      inventoryId,
-      providerInventoryId: row.id,
-      itemType: 'hotel' as const,
-      title: row.name,
-      subtitle: `${row.neighborhood} · ${row.cityName}`,
-      imageUrl,
-      meta,
-      priceCents: displayedBaseCents,
-      currencyCode: selectedOffer.currencyCode,
-      startDate: item.startDate,
-      endDate: item.endDate,
-      candidate: {
-        itemType: 'hotel' as const,
-        inventoryId,
-        providerInventoryId: row.id,
-        startDate: item.startDate || undefined,
-        endDate: item.endDate || undefined,
-        priceCents: displayedBaseCents,
-        currencyCode: selectedOffer.currencyCode,
-        title: row.name,
-        subtitle: `${row.neighborhood} · ${row.cityName}`,
-        imageUrl: imageUrl || undefined,
-        meta,
-        metadata,
-      },
-      reasons,
-    }]
-  }).slice(0, 4)
-}
-
-const buildCarReplacementOptions = async (item: TripItemRecord): Promise<TripItemReplacementOption[]> => {
-  if (!item.startCityId) return []
-
-  const db = getDb()
-  const preferredLocationType = item.liveCarLocationType
-  const preferredVehicleClass = readReplacementCarVehicleClass(item)
-  const pickupTypeRankSql =
-    preferredLocationType === 'airport' || preferredLocationType === 'city'
-      ? sql<number>`case when ${carLocations.locationType} = ${preferredLocationType} then 0 else 1 end`
-      : sql<number>`0`
-  const conditions = [eq(carInventory.cityId, item.startCityId)]
-  if (item.carInventoryId) {
-    conditions.push(sql`${carInventory.id} <> ${item.carInventoryId}`)
-  }
-
-  const rows = await db
-    .select({
-      id: carInventory.id,
-      providerName: carProviders.name,
-      cityName: cities.name,
-      locationId: carLocations.id,
-      locationType: carLocations.locationType,
-      locationName: carLocations.name,
-      priceCents: carInventory.fromDailyCents,
-      currencyCode: carInventory.currencyCode,
-      freeCancellation: carInventory.freeCancellation,
-      payAtCounter: carInventory.payAtCounter,
-      availabilityStart: carInventory.availabilityStart,
-      availabilityEnd: carInventory.availabilityEnd,
-      minDays: carInventory.minDays,
-      maxDays: carInventory.maxDays,
-      blockedWeekdays: carInventory.blockedWeekdays,
-      rating: carInventory.rating,
-      updatedAt: carInventory.updatedAt,
-    })
-    .from(carInventory)
-    .innerJoin(cities, eq(carInventory.cityId, cities.id))
-    .innerJoin(carProviders, eq(carInventory.providerId, carProviders.id))
-    .innerJoin(carLocations, eq(carInventory.locationId, carLocations.id))
-    .where(and(...conditions))
-    .orderBy(pickupTypeRankSql, desc(carInventory.rating), asc(carInventory.fromDailyCents), asc(carInventory.id))
-    .limit(12)
-
-  const imageByInventoryId = await readPrimaryCarImages(rows.map((row) => row.id))
-  const offersByInventoryId = await buildCarReplacementOfferMap(rows.map((row) => row.id))
-  const exactMatchPriceCents =
-    rows
-      .flatMap((row) => {
-        const selectedOffer = selectCarReplacementOffer(
-          offersByInventoryId.get(row.id) || [],
-          preferredVehicleClass,
-        )
-        if (!selectedOffer) return []
-
-        const assessment = evaluateCarAvailabilityContext({
-          availability: {
-            pickupStart: row.availabilityStart,
-            pickupEnd: row.availabilityEnd,
-            minDays: row.minDays,
-            maxDays: row.maxDays,
-            blockedWeekdays: toIntList(row.blockedWeekdays),
-          },
-          pickupDate: item.startDate,
-          dropoffDate: item.endDate,
-        })
-
-        if (assessment.unavailable) return []
-        if (preferredLocationType && row.locationType !== preferredLocationType) {
-          return []
-        }
-
-        const priceDisplay = resolveReplacementPriceDisplay({
-          itemType: 'car',
-          priceCents: selectedOffer.priceDailyCents,
-          currencyCode: selectedOffer.currencyCode,
-          startDate: item.startDate,
-          endDate: item.endDate,
-        })
-        const displayedBaseCents = resolveDisplayedReplacementBaseCents(
-          priceDisplay,
-          selectedOffer.priceDailyCents,
-        )
-
-        return assessment.match === 'exact' ? [displayedBaseCents] : []
-      })
-      .sort((left, right) => left - right)[0] ?? null
-
-  return rows.flatMap((row) => {
-    const selectedOffer = selectCarReplacementOffer(
-      offersByInventoryId.get(row.id) || [],
-      preferredVehicleClass,
-    )
-    if (!selectedOffer) return []
-
-    const assessment = evaluateCarAvailabilityContext({
-      availability: {
-        pickupStart: row.availabilityStart,
-        pickupEnd: row.availabilityEnd,
-        minDays: row.minDays,
-        maxDays: row.maxDays,
-        blockedWeekdays: toIntList(row.blockedWeekdays),
-      },
-      pickupDate: item.startDate,
-      dropoffDate: item.endDate,
-    })
-    if (assessment.unavailable) return []
-
-    const freshness = buildInventoryFreshness({
-      checkedAt: row.updatedAt,
-      profile: 'inventory_snapshot',
-    })
-    const availabilityConfidence = buildAvailabilityConfidence({
-      freshness,
-      ...assessment,
-    })
-    const pickupLabel = row.locationType === 'airport' ? 'Airport pickup' : 'City pickup'
-    const imageUrl = imageByInventoryId.get(row.id) || null
-    const meta = [
-      pickupLabel,
-      selectedOffer.vehicleClassCategory,
-      `Rated ${row.rating}`,
-      selectedOffer.freeCancellation || row.freeCancellation
-        ? 'Free cancellation'
-        : null,
-      selectedOffer.payAtCounter || row.payAtCounter ? 'Pay at counter' : null,
-    ].filter((entry): entry is string => Boolean(entry))
-    const priceDisplay = resolveReplacementPriceDisplay({
-      itemType: 'car',
-      priceCents: selectedOffer.priceDailyCents,
-      currencyCode: selectedOffer.currencyCode,
-      startDate: item.startDate,
-      endDate: item.endDate,
-    })
-    const displayedBaseCents = resolveDisplayedReplacementBaseCents(
-      priceDisplay,
-      selectedOffer.priceDailyCents,
-    )
-    const previewMetadata = {
-      previewAvailabilityStart: row.availabilityStart,
-      previewAvailabilityEnd: row.availabilityEnd,
-      previewBlockedWeekdays: toIntList(row.blockedWeekdays),
-      previewCurrentPriceCents: displayedBaseCents,
-      previewCurrentCurrencyCode: selectedOffer.currencyCode,
-      previewLocationName: row.locationName,
-      previewLocationType: row.locationType,
-      previewMaxDays: row.maxDays,
-      previewMinDays: row.minDays,
-    }
-    const metadata = buildReplacementCandidateMetadata({
-      item,
-      inventoryId: row.id,
-      previewMetadata,
-      currencyCode: selectedOffer.currencyCode,
-      startDate: item.startDate,
-      endDate: item.endDate,
-      displayedBaseCents,
-      priceDisplay,
-      availabilityConfidence,
-      explainability: {
-        cheapestExactMatchPriceCents: exactMatchPriceCents,
-        preferredLocationType,
-        selectedLocationType: row.locationType,
-      },
-    })
-    const inventoryId = buildCarInventoryId({
-      providerLocationId: row.locationId,
-      pickupDateTime: `${item.startDate || '1970-01-01'}T10:00`,
-      dropoffDateTime: `${item.endDate || item.startDate || '1970-01-02'}T10:00`,
-      vehicleClass: selectedOffer.vehicleClassKey,
-    })
-    const reasons = [
-      'Same city',
-      pickupLabel,
-      selectedOffer.name,
-      preferredLocationType && row.locationType === preferredLocationType
-        ? 'Matches current pickup style'
-        : null,
-      preferredVehicleClass && selectedOffer.vehicleClassKey === preferredVehicleClass
-        ? 'Matches current vehicle class'
-        : null,
-      availabilityConfidence.degraded ? availabilityConfidence.supportText : null,
-    ].filter((entry): entry is string => Boolean(entry))
-
-    return [{
-      inventoryId,
-      providerInventoryId: row.id,
-      itemType: 'car' as const,
-      title: row.providerName,
-      subtitle: `${row.locationName} · ${row.cityName}`,
-      imageUrl,
-      meta,
-      priceCents: displayedBaseCents,
-      currencyCode: selectedOffer.currencyCode,
-      startDate: item.startDate,
-      endDate: item.endDate,
-      candidate: {
-        itemType: 'car' as const,
-        inventoryId,
-        providerInventoryId: row.id,
-        startDate: item.startDate || undefined,
-        endDate: item.endDate || undefined,
-        priceCents: displayedBaseCents,
-        currencyCode: selectedOffer.currencyCode,
-        title: row.providerName,
-        subtitle: `${row.locationName} · ${row.cityName}`,
-        imageUrl: imageUrl || undefined,
-        meta,
-        metadata,
-      },
-      reasons,
-    }]
-  }).slice(0, 4)
 }
 
 const buildFlightReplacementOptions = async (item: TripItemRecord): Promise<TripItemReplacementOption[]> => {
@@ -3899,21 +2482,6 @@ const buildFlightReplacementOptions = async (item: TripItemRecord): Promise<Trip
     .orderBy(asc(sql<number>`coalesce(${standardFare.priceCents}, ${flightItineraries.basePriceCents})`), asc(flightItineraries.departureAtUtc))
     .limit(8)
 
-  const exactMatchPriceCents =
-    rows
-      .flatMap((row) => {
-        const assessment = evaluateFlightAvailabilityContext({
-          requestedServiceDate: serviceDate,
-          actualServiceDate: row.serviceDate,
-        })
-        if (assessment.unavailable || (row.seatsRemaining != null && row.seatsRemaining < 1)) {
-          return []
-        }
-
-        return assessment.match === 'exact' ? [row.priceCents] : []
-      })
-      .sort((left, right) => left - right)[0] ?? null
-
   return rows.flatMap((row) => {
     const assessment = evaluateFlightAvailabilityContext({
       requestedServiceDate: serviceDate,
@@ -3936,20 +2504,15 @@ const buildFlightReplacementOptions = async (item: TripItemRecord): Promise<Trip
     const subtitle = `${row.originCityName} → ${row.destinationCityName}`
     const meta = [row.stopsLabel, titleCaseToken(row.cabinClass)].filter(Boolean)
     const priceDisplay = resolveReplacementPriceDisplay({
-      itemType: 'flight',
       priceCents: row.priceCents,
       currencyCode: row.currencyCode,
-      startDate: row.serviceDate,
-      endDate: row.serviceDate,
     })
     const displayedBaseCents = resolveDisplayedReplacementBaseCents(
       priceDisplay,
       row.priceCents,
     )
-    const metadata = buildReplacementCandidateMetadata({
-      item,
-      inventoryId: row.id,
-      previewMetadata: {
+    const metadata = mergePriceDisplayMetadata(
+      {
         previewCurrentPriceCents: row.priceCents,
         previewCurrentCurrencyCode: row.currencyCode,
         previewFlightArrivalAt: toIsoTimestamp(row.arrivalAtUtc),
@@ -3958,18 +2521,9 @@ const buildFlightReplacementOptions = async (item: TripItemRecord): Promise<Trip
         previewFlightSeatsRemaining: row.seatsRemaining,
         previewFlightServiceDate: row.serviceDate,
       },
-      currencyCode: row.currencyCode,
-      startDate: row.serviceDate,
-      endDate: row.serviceDate,
-      displayedBaseCents,
+      item.itemType,
       priceDisplay,
-      availabilityConfidence,
-      explainability: {
-        cheapestExactMatchPriceCents: exactMatchPriceCents,
-        preferredLocationType: null,
-        selectedLocationType: null,
-      },
-    })
+    )
     const inventoryId = buildFlightInventoryId({
       airlineCode: row.airlineCode || row.airlineName,
       flightNumber: row.flightNumber || String(row.id),
@@ -4053,12 +2607,7 @@ const applyPreviewReorder = (items: TripItemRecord[], orderedItemIds: number[]) 
 
 const formatPreviewScheduleLabel = (item: TripItem) => {
   const day = item.liveFlightServiceDate || item.startDate || item.endDate || 'Unscheduled'
-  const time =
-    item.itemType === 'flight' && item.liveFlightDepartureAt
-      ? item.liveFlightDepartureAt.slice(11, 16)
-      : item.itemType === 'flight'
-        ? 'date only'
-        : `position ${item.position + 1}`
+  const time = item.liveFlightDepartureAt ? item.liveFlightDepartureAt.slice(11, 16) : 'date only'
 
   return `${day} · ${time}`
 }
@@ -4191,10 +2740,6 @@ const buildPreviewLimitations = (
     limitations.push('Live total deltas are unavailable because at least one item has no comparable current price.')
   }
 
-  if (nextTrip.pricing.hasPartialPricing) {
-    limitations.push('Some hotel or car totals still use unit pricing because dates are incomplete.')
-  }
-
   if (autoRebalanced && nextTrip.editing.lockedItemCount) {
     limitations.push('Locked items stayed anchored while auto-rebalance reflowed the remaining itinerary.')
   }
@@ -4208,7 +2753,6 @@ const buildTripEditChangeSummary = (
   preview: Pick<
     TripEditPreview,
     | 'autoRebalanced'
-    | 'bundleImpact'
     | 'priceImpact'
     | 'timingImpact'
     | 'coherenceImpact'
@@ -4225,10 +2769,6 @@ const buildTripEditChangeSummary = (
     preview.priceImpact.snapshotDeltaCents !== 0
   ) {
     impactParts.push(preview.priceImpact.summary)
-  }
-
-  if (preview.bundleImpact) {
-    impactParts.push(preview.bundleImpact.strengthSummary)
   }
 
   const safetyLevel: TripChangeSummary['safetyLevel'] =
@@ -4268,21 +2808,13 @@ const buildTripEditChangeSummary = (
   return {
     safetyLevel,
     headline:
-      preview.bundleImpact
-        ? safetyLevel === 'major'
-          ? 'Review major bundle swap'
-          : 'Review bundle swap'
-        : safetyLevel === 'major'
-          ? 'Review major itinerary replacement'
-          : 'Review itinerary replacement',
-    whatChanged: preview.bundleImpact
-      ? `${focusItem.title} will be swapped while keeping the current bundle context where possible.`
-      : `${focusItem.title} will be replaced with a different itinerary option.`,
+      safetyLevel === 'major'
+        ? 'Review major itinerary replacement'
+        : 'Review itinerary replacement',
+    whatChanged: `${focusItem.title} will be replaced with a different itinerary option.`,
     whyChanged: preview.autoRebalanced
       ? 'Auto-rebalance is enabled, so unlocked items may move around locked anchors when this replacement lands.'
-      : preview.bundleImpact
-        ? 'Swapping one bundle component can shift price, timing, coherence, and recommendation strength, so those signals are recalculated before apply.'
-        : 'Replacing one inventory option can change price, timing, or itinerary coherence, so the impact is previewed first.',
+      : 'Replacing one inventory option can change price, timing, or itinerary coherence, so the impact is previewed first.',
     impactSummary: impactParts.join(' '),
   }
 }
@@ -4297,16 +2829,6 @@ const buildTripEditPreviewResult = (
   const priceImpact = buildPriceImpact(currentTrip, nextTrip)
   const timingImpact = buildTimingImpact(currentTrip, nextTrip, actionType)
   const coherenceImpact = buildCoherenceImpact(currentTrip, nextTrip)
-  const nextFocusItem = nextTrip.items.find((item) => item.id === focusItem.id) || null
-  const bundleImpact =
-    actionType === 'replace' && nextFocusItem
-      ? buildTripEditBundleImpact({
-        currentMetadata: focusItem.metadata,
-        nextMetadata: nextFocusItem.metadata,
-        focusItemId: focusItem.id,
-        nextTripItemIds: nextTrip.items.map((item) => item.id),
-      })
-      : null
   const preview: TripEditPreview = {
     actionType,
     trip: nextTrip,
@@ -4316,7 +2838,6 @@ const buildTripEditPreviewResult = (
     priceImpact,
     timingImpact,
     coherenceImpact,
-    bundleImpact,
     changeSummary: {
       safetyLevel: 'minor',
       headline: '',
@@ -4389,6 +2910,7 @@ export async function listTrips(): Promise<TripListItem[]> {
           ),
       })
       .from(tripItems)
+      .where(eq(tripItems.itemType, 'flight'))
       .groupBy(tripItems.tripId)
       .as('trip_item_agg')
 
@@ -4570,9 +3092,7 @@ export async function addItemToTrip(
           inventoryId: snapshot.inventoryId,
           bookingSessionId: snapshot.bookingSessionId,
           position: nextPosition,
-          hotelId: snapshot.hotelId,
           flightItineraryId: snapshot.flightItineraryId,
-          carInventoryId: snapshot.carInventoryId,
           startCityId: snapshot.startCityId,
           endCityId: snapshot.endCityId,
           startDate: snapshot.startDate,
@@ -4665,9 +3185,7 @@ export async function moveTripItemToTrip(
           itemType: tripItems.itemType,
           inventoryId: tripItems.inventoryId,
           bookingSessionId: tripItems.bookingSessionId,
-          hotelId: tripItems.hotelId,
           flightItineraryId: tripItems.flightItineraryId,
-          carInventoryId: tripItems.carInventoryId,
           startCityId: tripItems.startCityId,
           endCityId: tripItems.endCityId,
           startDate: tripItems.startDate,
@@ -4681,8 +3199,6 @@ export async function moveTripItemToTrip(
           meta: tripItems.meta,
           metadata: tripItems.metadata,
           inventorySnapshotProviderInventoryId: tripItemInventorySnapshots.providerInventoryId,
-          inventorySnapshotHotelAvailabilitySnapshotId:
-            tripItemInventorySnapshots.hotelAvailabilitySnapshotId,
           inventorySnapshotBookableEntity: tripItemInventorySnapshots.bookableEntity,
           inventorySnapshotAvailability: tripItemInventorySnapshots.availabilitySnapshot,
         })
@@ -4732,9 +3248,7 @@ export async function moveTripItemToTrip(
             inventoryId: sourceItem.inventoryId,
             bookingSessionId: sourceItem.bookingSessionId,
             position: nextPosition,
-            hotelId: sourceItem.hotelId,
             flightItineraryId: sourceItem.flightItineraryId,
-            carInventoryId: sourceItem.carInventoryId,
             startCityId: sourceItem.startCityId,
             endCityId: sourceItem.endCityId,
             startDate: sourceItem.startDate,
@@ -4757,16 +3271,9 @@ export async function moveTripItemToTrip(
           inventoryId: sourceItem.inventoryId,
           providerInventoryId:
             toPositiveInteger(sourceItem.inventorySnapshotProviderInventoryId) ||
-            resolveStoredProviderInventoryId({
-              itemType: sourceItem.itemType,
-              hotelId: sourceItem.hotelId,
-              flightItineraryId: sourceItem.flightItineraryId,
-              carInventoryId: sourceItem.carInventoryId,
-            }) ||
+            sourceItem.flightItineraryId ||
             toPositiveInteger(metadata[TRIP_ITEM_PROVIDER_INVENTORY_ID_KEY]) ||
             null,
-          hotelAvailabilitySnapshotId:
-            sourceItem.inventorySnapshotHotelAvailabilitySnapshotId,
           bookableEntity: isRecord(sourceItem.inventorySnapshotBookableEntity)
             ? sourceItem.inventorySnapshotBookableEntity
             : {},
@@ -4889,8 +3396,6 @@ export async function listTripItemReplacementOptions(
     const items = await readTripItems(tripId)
     const item = requireTripItemRecord(items, tripId, itemId)
 
-    if (item.itemType === 'hotel') return buildHotelReplacementOptions(item)
-    if (item.itemType === 'car') return buildCarReplacementOptions(item)
     return buildFlightReplacementOptions(item)
   })
 }
@@ -5056,13 +3561,11 @@ export async function restoreTripRollbackDraft(
           itemType: item.itemType,
           inventoryId: normalizedSnapshot.inventoryId,
           metadata: item.metadata,
-          providerInventoryId: resolveStoredProviderInventoryId(item),
+          providerInventoryId: item.flightItineraryId,
         }),
         inventorySnapshot: {
           providerInventoryId:
-            item.inventorySnapshot?.providerInventoryId ?? resolveStoredProviderInventoryId(item),
-          hotelAvailabilitySnapshotId:
-            item.inventorySnapshot?.hotelAvailabilitySnapshotId ?? null,
+            item.inventorySnapshot?.providerInventoryId ?? item.flightItineraryId,
           bookableEntity:
             item.inventorySnapshot?.bookableEntity &&
             isBookableEntity(item.inventorySnapshot.bookableEntity) &&
@@ -5096,9 +3599,7 @@ export async function restoreTripRollbackDraft(
             inventoryId: item.inventoryId,
             bookingSessionId: item.bookingSessionId,
             position: item.position,
-            hotelId: item.hotelId,
             flightItineraryId: item.flightItineraryId,
-            carInventoryId: item.carInventoryId,
             startCityId: item.startCityId,
             endCityId: item.endCityId,
             startDate: item.startDate,
@@ -5201,9 +3702,7 @@ export async function updateTripItem(
           inventoryId: snapshot.inventoryId,
           bookingSessionId: snapshot.bookingSessionId,
           position: existingItem.position,
-          hotelId: snapshot.hotelId,
           flightItineraryId: snapshot.flightItineraryId,
-          carInventoryId: snapshot.carInventoryId,
           startCityId: snapshot.startCityId,
           endCityId: snapshot.endCityId,
           startDate: snapshot.startDate,

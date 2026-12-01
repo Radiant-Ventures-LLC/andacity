@@ -58,7 +58,6 @@ const baseCheckoutTraveler = (
   issuingCountry: "US",
   knownTravelerNumber: null,
   redressNumber: null,
-  driverAge: 30,
   createdAt: "2026-03-19T10:00:00.000Z",
   updatedAt: "2026-03-19T10:00:00.000Z",
   ...overrides,
@@ -84,7 +83,6 @@ const baseSavedTraveler = (
   issuingCountry: "US",
   knownTravelerNumber: null,
   redressNumber: null,
-  driverAge: 30,
   label: "Work traveler",
   isDefault: false,
   createdAt: "2026-03-19T10:00:00.000Z",
@@ -103,7 +101,6 @@ const baseItem = (
   inventory: {
     inventoryId: "flight:test",
     providerInventoryId: 100,
-    hotelAvailabilitySnapshotId: null,
     availability: null,
     bookableEntity: null,
     providerMetadata: {},
@@ -165,13 +162,13 @@ test("mapCheckoutTravelerToSavedTraveler strips checkout-scoped fields and prese
 test("mapSavedTravelerToCheckoutTraveler copies saved profile data into a checkout payload", () => {
   const mapped = mapSavedTravelerToCheckoutTraveler({
     traveler: baseSavedTraveler(),
-    role: "driver",
+    role: "primary_contact",
   });
 
-  assert.equal(mapped.role, "driver");
+  assert.equal(mapped.role, "primary_contact");
   assert.equal(mapped.type, "adult");
   assert.equal(mapped.firstName, "Alex");
-  assert.equal(mapped.driverAge, 30);
+  assert.equal(mapped.documentNumber, "A1234567");
   assert.equal("ownerUserId" in mapped, false);
 });
 

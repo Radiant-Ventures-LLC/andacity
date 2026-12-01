@@ -1,9 +1,5 @@
 import { buildCheckoutTravelerCollection } from "~/fns/travelers/buildCheckoutTravelerCollection";
-import {
-  checkoutItemKeyFromSnapshot,
-  normalizeTravelerRole,
-} from "~/fns/travelers/shared";
-import type { CheckoutItemSnapshot, CheckoutSession } from "~/types/checkout";
+import type { CheckoutSession } from "~/types/checkout";
 import type {
   CheckoutTravelerProfile,
   BookingTraveler,
@@ -33,15 +29,8 @@ const mapTraveler = (input: {
     issuingCountry: input.profile.issuingCountry,
     knownTravelerNumber: input.profile.knownTravelerNumber,
     redressNumber: input.profile.redressNumber,
-    driverAge: input.profile.driverAge,
   };
 };
-
-const toCheckoutItemKey = (item: CheckoutItemSnapshot) =>
-  checkoutItemKeyFromSnapshot({
-    tripItemId: item.tripItemId,
-    inventoryId: item.inventory.inventoryId,
-  });
 
 export const mapCheckoutTravelersForBooking = async (input: {
   checkoutSession: Pick<CheckoutSession, "id" | "items">;
@@ -51,22 +40,10 @@ export const mapCheckoutTravelersForBooking = async (input: {
     checkoutSessionId: input.checkoutSession.id,
     checkoutItems: input.checkoutSession.items,
   });
-  const item = input.checkoutSession.items.find(
-    (candidate) => toCheckoutItemKey(candidate) === input.checkoutItemKey,
-  );
-  const roleFromVertical =
-    item?.vertical === "flight"
-      ? "passenger"
-      : item?.vertical === "hotel"
-        ? "guest"
-        : item?.vertical === "car"
-          ? "driver"
-          : "passenger";
-
   const itemAssignments = collection.assignments.filter(
     (assignment) =>
       assignment.checkoutItemKey === input.checkoutItemKey &&
-      assignment.role === normalizeTravelerRole(roleFromVertical),
+      assignment.role === "passenger",
   );
   const itemTravelers = itemAssignments
     .map((assignment) => {

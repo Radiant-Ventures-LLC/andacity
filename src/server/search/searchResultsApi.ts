@@ -102,37 +102,15 @@ const resolveRequestFromUrl = (
   throw toRouteError(result.error)
 }
 
-const inferLocationField = (message: string, request: SearchRequest | null) => {
-  if (request?.type === 'hotel') {
-    return 'city'
-  }
-
-  if (request?.type === 'car') {
-    return 'airport'
-  }
-
-  const match = /^(origin|destination|pickupLocation|dropoffLocation)\b/i.exec(
-    String(message || '').trim(),
-  )
+const inferLocationField = (message: string) => {
+  const match = /^(origin|destination)\b/i.exec(String(message || '').trim())
   if (!match) return undefined
 
-  const field = match[1]?.toLowerCase()
-  if (field === 'pickuplocation' || field === 'dropofflocation') {
-    return 'airport'
-  }
-
-  return field
+  return match[1]?.toLowerCase()
 }
 
-const getLocationValidationMessage = (
-  request: SearchRequest | null,
-  field: string | undefined,
-) => {
-  if (request?.type === 'hotel') {
-    return 'city must reference a supported city slug.'
-  }
-
-  if (field === 'origin' || field === 'destination' || field === 'airport') {
+const getLocationValidationMessage = (field: string | undefined) => {
+  if (field === 'origin' || field === 'destination') {
     return `${field} must reference a supported airport code.`
   }
 
@@ -170,16 +148,12 @@ const toValidationError = (
   }),
 })
 
-const toErrorResponse = (
-  error: unknown,
-  request: SearchRequest | null,
-): SearchResultsApiHttpResponse => {
+const toErrorResponse = (error: unknown): SearchResultsApiHttpResponse => {
   if (isSearchExecutionError(error) || isSearchRouteError(error)) {
     if (
       error.code === 'INVALID_SEARCH_TYPE' ||
       error.code === 'MISSING_REQUIRED_FIELD' ||
       error.code === 'INVALID_LOCATION_CODE' ||
-      error.code === 'INVALID_CITY_SLUG' ||
       error.code === 'INVALID_DATE' ||
       error.code === 'INVALID_DATE_RANGE'
     ) {
@@ -187,9 +161,8 @@ const toErrorResponse = (
     }
 
     if (error.code === 'LOCATION_NOT_FOUND') {
-      const field = inferLocationField(error.message, request)
-      const code = request?.type === 'hotel' ? 'INVALID_CITY_SLUG' : 'INVALID_LOCATION_CODE'
-      return toValidationError(code, getLocationValidationMessage(request, field), field)
+      const field = inferLocationField(error.message)
+      return toValidationError('INVALID_LOCATION_CODE', getLocationValidationMessage(field), field)
     }
 
     if (error.code === 'MALFORMED_ROUTE') {
@@ -247,14 +220,13 @@ export const loadSearchResultsApiResponse = async (
   }
   const url = toUrl(input)
   const startedAt = dependencies.now()
-  let request: SearchRequest | null = null
 
   try {
-    request = resolveRequestFromUrl(url, dependencies)
+    const request = resolveRequestFromUrl(url, dependencies)
     const response = await dependencies.executeSearchRequest(request)
     return toSuccessResponse(response, dependencies.now() - startedAt)
   } catch (error) {
-    return toErrorResponse(error, request)
+    return toErrorResponse(error)
   }
 }
 
@@ -267,10 +239,9 @@ export const loadIncrementalSearchResultsApiResponse = async (
     ...overrides,
   }
   const url = toUrl(input)
-  let request: SearchRequest | null = null
 
   try {
-    request = resolveRequestFromUrl(url, dependencies)
+    const request = resolveRequestFromUrl(url, dependencies)
     const cursor = Number.parseInt(String(url.searchParams.get('cursor') || '0'), 10)
     const response = await dependencies.getIncrementalSearchSnapshot(
       request,
@@ -278,6 +249,6 @@ export const loadIncrementalSearchResultsApiResponse = async (
     )
     return toIncrementalSuccessResponse(response)
   } catch (error) {
-    return toErrorResponse(error, request) as SearchResultsIncrementalApiHttpResponse
+    return toErrorResponse(error) as SearchResultsIncrementalApiHttpResponse
   }
 }

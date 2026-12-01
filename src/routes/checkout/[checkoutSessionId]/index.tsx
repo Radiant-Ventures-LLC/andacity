@@ -387,7 +387,6 @@ export const onPost: RequestHandler = async ({
           String(formData?.get("knownTravelerNumber") || "").trim() || null,
         redressNumber:
           String(formData?.get("redressNumber") || "").trim() || null,
-        driverAge: String(formData?.get("driverAge") || "").trim() || null,
       },
     });
     throw redirect(

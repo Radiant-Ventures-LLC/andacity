@@ -7,9 +7,9 @@ export const TripEmptyState = component$((props: { continueHref: string }) => {
         This trip is empty
       </h2>
       <p class="mx-auto mt-2 max-w-2xl text-sm text-[color:var(--color-text-muted)]">
-        The persisted trip exists, but it does not contain any saved flights,
-        hotels, or cars yet. Add and mutation flows will attach to this surface
-        in the next tasks.
+        The persisted trip exists, but it does not contain any saved flights
+        yet. Add and mutation flows will attach to this surface in the next
+        tasks.
       </p>
 
       <div class="mt-5 flex flex-wrap justify-center gap-2">

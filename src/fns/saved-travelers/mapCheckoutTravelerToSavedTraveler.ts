@@ -25,7 +25,6 @@ export const mapCheckoutTravelerToSavedTraveler = (input: {
     issuingCountry: traveler.issuingCountry,
     knownTravelerNumber: traveler.knownTravelerNumber,
     redressNumber: traveler.redressNumber,
-    driverAge: traveler.driverAge,
     label: input.label ?? null,
     isDefault: input.isDefault ?? false,
   };

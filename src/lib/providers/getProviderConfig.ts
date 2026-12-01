@@ -26,26 +26,6 @@ const PROVIDER_BOOKING_DESCRIPTORS: Record<string, ProviderDescriptor> = {
     vertical: "flight",
     envKey: "ANDACITY_BOOKING_FLIGHT_ENABLED",
   },
-  hotel: {
-    canonicalProvider: "hotel-default",
-    vertical: "hotel",
-    envKey: "ANDACITY_BOOKING_HOTEL_ENABLED",
-  },
-  "hotel-default": {
-    canonicalProvider: "hotel-default",
-    vertical: "hotel",
-    envKey: "ANDACITY_BOOKING_HOTEL_ENABLED",
-  },
-  car: {
-    canonicalProvider: "car-default",
-    vertical: "car",
-    envKey: "ANDACITY_BOOKING_CAR_ENABLED",
-  },
-  "car-default": {
-    canonicalProvider: "car-default",
-    vertical: "car",
-    envKey: "ANDACITY_BOOKING_CAR_ENABLED",
-  },
 };
 
 const readBooleanRuntimeEnv = (key: ProviderBookingEnvKey) => {

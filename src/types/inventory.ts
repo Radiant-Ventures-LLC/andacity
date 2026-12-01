@@ -1,7 +1,5 @@
 import type {
-  ParsedCarInventoryId,
   ParsedFlightInventoryId,
-  ParsedHotelInventoryId,
   ParsedInventoryId,
 } from '~/lib/inventory/inventory-id'
 import type { BookableEntity } from '~/types/bookable-entity'
@@ -36,14 +34,8 @@ export type InventoryProviderResolverInput<
 }
 
 export type InventoryProviderResolvers = {
-  hotel: (
-    input: InventoryProviderResolverInput<ParsedHotelInventoryId>,
-  ) => Promise<ResolvedInventoryRecord | null>
   flight: (
     input: InventoryProviderResolverInput<ParsedFlightInventoryId>,
-  ) => Promise<ResolvedInventoryRecord | null>
-  car: (
-    input: InventoryProviderResolverInput<ParsedCarInventoryId>,
   ) => Promise<ResolvedInventoryRecord | null>
 }
 

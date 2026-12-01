@@ -76,8 +76,7 @@ export const CheckoutShell = component$(
             </p>
             <p class="mt-1 text-sm text-[color:var(--color-text-muted)]">
               We’ll confirm the latest pricing and availability before payment.
-              If you need to change flights, stays, or cars, return to the trip
-              page first.
+              If you need to change flights, return to the trip page first.
             </p>
           </section>
           <CheckoutRevalidationNotice

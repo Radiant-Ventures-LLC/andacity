@@ -20,7 +20,6 @@ import {
   toNullableDate,
   toNullableEmail,
   toNullablePhone,
-  toNullablePositiveInteger,
   toNullableText,
 } from "~/fns/travelers/shared";
 
@@ -47,7 +46,6 @@ export const createSavedTravelerProfile = async (
     issuingCountry: toNullableText(input.issuingCountry),
     knownTravelerNumber: toNullableText(input.knownTravelerNumber),
     redressNumber: toNullableText(input.redressNumber),
-    driverAge: toNullablePositiveInteger(input.driverAge),
     label: toNullableText(input.label),
     isDefault:
       normalizeSavedTravelerProfileStatus(input.status) === "archived"

@@ -13,17 +13,9 @@ const bookableEntityModule: typeof import('./bookable-entity.ts') = await import
   new URL('./bookable-entity.ts', import.meta.url).href
 )
 
-const {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-} = inventoryIdModule
+const { buildFlightInventoryId } = inventoryIdModule
 
-const {
-  toCarSearchEntity,
-  toFlightSearchEntity,
-  toHotelSearchEntity,
-} = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 
 const {
   BookableEntityValidationError,
@@ -34,25 +26,27 @@ const {
   toBookableEntityFromTripItem,
 } = bookableEntityModule
 
+const flightInventoryId = buildFlightInventoryId({
+  airlineCode: 'DL',
+  flightNumber: '123',
+  departDate: '2026-04-01',
+  originCode: 'JFK',
+  destinationCode: 'LAX',
+})
+
 const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
   id: 1,
   tripId: 10,
-  itemType: 'hotel',
-  inventoryId: buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'king-room',
-    occupancy: 2,
-  }),
+  itemType: 'flight',
+  inventoryId: flightInventoryId,
   bookingSessionId: null,
   position: 0,
   locked: false,
-  title: 'Ace Hotel',
-  subtitle: 'Downtown · 4-star',
+  title: 'Delta 123',
+  subtitle: 'JFK to LAX',
   startDate: '2026-04-01',
-  endDate: '2026-04-05',
-  snapshotPriceCents: 84900,
+  endDate: '2026-04-01',
+  snapshotPriceCents: 39900,
   snapshotCurrencyCode: 'USD',
   snapshotTimestamp: '2026-03-13T18:30:00.000Z',
   currentPriceCents: null,
@@ -66,42 +60,32 @@ const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => ({
   availabilityExpiresAt: null,
   revalidation: {
     itemId: 1,
-    inventoryId: buildHotelInventoryId({
-      hotelId: 555,
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'king-room',
-      occupancy: 2,
-    }),
+    inventoryId: flightInventoryId,
     checkedAt: '2026-03-13T18:45:00.000Z',
     status: 'valid',
-    message: 'Ace Hotel still matches the saved inventory snapshot.',
+    message: 'Delta 123 still matches the saved inventory snapshot.',
     currentPriceCents: null,
     currentCurrencyCode: null,
-    snapshotPriceCents: 84900,
+    snapshotPriceCents: 39900,
     snapshotCurrencyCode: 'USD',
     priceDeltaCents: null,
     isAvailable: true,
     issues: [],
   },
   bookableEntity: null,
-  imageUrl: '/img/hotel.jpg',
+  imageUrl: '/img/flight.jpg',
   meta: [],
   issues: [],
   startCityName: null,
   endCityName: null,
-  liveCarLocationType: null,
-  liveCarLocationName: null,
-  hotelId: 555,
-  flightItineraryId: null,
-  carInventoryId: null,
+  flightItineraryId: 321,
   liveFlightServiceDate: null,
   liveFlightDepartureAt: null,
   liveFlightArrivalAt: null,
   liveFlightItineraryType: null,
   inventorySnapshot: null,
   metadata: {
-    provider: 'Ace Hotel',
+    carrier: 'Delta',
   },
   createdAt: '2026-03-13T18:30:00.000Z',
   updatedAt: '2026-03-13T18:30:00.000Z',
@@ -152,105 +136,13 @@ test('maps a flight search entity into a canonical bookable entity', () => {
   assert.ok(isBookableEntity(entity))
 })
 
-test('maps a hotel search entity into a canonical bookable entity', () => {
-  const searchEntity = toHotelSearchEntity(
-    {
-      inventoryId: 555,
-      slug: 'ace-hotel',
-      name: 'Ace Hotel',
-      neighborhood: 'Downtown',
-      stars: 4,
-      rating: 8.9,
-      reviewCount: 321,
-      priceFrom: 189,
-      currency: 'usd',
-      image: '/img/hotel.jpg',
-    },
-    {
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      occupancy: 2,
-      roomType: 'suite',
-      priceAmountCents: 18900,
-      provider: 'Booking.com',
-    },
-  )
-
-  const entity = toBookableEntityFromSearchEntity(searchEntity)
-
-  assert.equal(entity.vertical, 'hotel')
-  assert.equal(entity.bookingContext.hotelId, '555')
-  assert.equal(entity.bookingContext.checkInDate, '2026-04-01')
-  assert.equal(entity.bookingContext.checkOutDate, '2026-04-05')
-  assert.equal(entity.bookingContext.roomType, 'suite')
-  assert.equal(entity.bookingContext.occupancy, 2)
-  assert.equal(entity.payload.source, 'search')
-  assert.equal(entity.payload.priceSource, 'live')
-})
-
-test('maps a car search entity into a canonical bookable entity', () => {
-  const searchEntity = toCarSearchEntity(
-    {
-      inventoryId: 777,
-      locationId: 'phx-airport',
-      slug: 'hertz-phx',
-      name: 'Hertz',
-      pickupArea: 'Phoenix Sky Harbor',
-      vehicleName: 'Toyota RAV4',
-      category: 'SUV',
-      transmission: 'Automatic',
-      seats: 5,
-      priceFrom: 67,
-      currency: 'usd',
-      image: '/img/car.jpg',
-    },
-    {
-      providerLocationId: 'phx-airport',
-      pickupDateTime: '2026-04-01T10:00',
-      dropoffDateTime: '2026-04-05T10:00',
-      vehicleClass: 'SUV',
-      priceAmountCents: 6700,
-      assumedRentalWindow: false,
-    },
-  )
-
-  const entity = toBookableEntityFromSearchEntity(searchEntity)
-
-  assert.equal(entity.vertical, 'car')
-  assert.equal(entity.bookingContext.providerLocationId, 'phx-airport')
-  assert.equal(entity.bookingContext.pickupDateTime, '2026-04-01T10:00')
-  assert.equal(entity.bookingContext.dropoffDateTime, '2026-04-05T10:00')
-  assert.equal(entity.bookingContext.vehicleClass, 'SUV')
-  assert.equal(entity.payload.source, 'search')
-  assert.equal(entity.payload.priceSource, 'live')
-})
-
 test('prefers revalidated trip-item pricing when live price is available', () => {
-  const inventoryId = buildFlightInventoryId({
-    airlineCode: 'DL',
-    flightNumber: '123',
-    departDate: '2026-04-01',
-    originCode: 'JFK',
-    destinationCode: 'LAX',
-  })
   const item = buildTripItem({
-    itemType: 'flight',
-    inventoryId,
-    title: 'Delta 123',
-    subtitle: 'JFK to LAX',
-    startDate: '2026-04-01',
-    endDate: '2026-04-01',
-    snapshotPriceCents: 39900,
     currentPriceCents: 44900,
     currentCurrencyCode: 'usd',
-    hotelId: null,
-    flightItineraryId: 321,
-    metadata: {
-      carrier: 'Delta',
-    },
     revalidation: {
       itemId: 1,
-      inventoryId,
+      inventoryId: flightInventoryId,
       checkedAt: '2026-03-13T19:00:00.000Z',
       status: 'price_changed',
       message: 'Delta 123 price changed since you added it to this trip.',
@@ -285,19 +177,13 @@ test('falls back to snapshot pricing when a trip item has no current price', () 
     currentCurrencyCode: null,
     revalidation: {
       itemId: 1,
-      inventoryId: buildHotelInventoryId({
-        hotelId: 555,
-        checkInDate: '2026-04-01',
-        checkOutDate: '2026-04-05',
-        roomType: 'king-room',
-        occupancy: 2,
-      }),
+      inventoryId: flightInventoryId,
       checkedAt: '2026-03-13T19:00:00.000Z',
       status: 'valid',
-      message: 'Ace Hotel still matches the saved inventory snapshot.',
+      message: 'Delta 123 still matches the saved inventory snapshot.',
       currentPriceCents: null,
       currentCurrencyCode: null,
-      snapshotPriceCents: 84900,
+      snapshotPriceCents: 39900,
       snapshotCurrencyCode: 'USD',
       priceDeltaCents: null,
       isAvailable: true,
@@ -307,27 +193,30 @@ test('falls back to snapshot pricing when a trip item has no current price', () 
 
   const entity = toBookableEntityFromTripItem(item)
 
-  assert.equal(entity.vertical, 'hotel')
-  assert.equal(entity.price.amountCents, 84900)
+  assert.equal(entity.vertical, 'flight')
+  assert.equal(entity.price.amountCents, 39900)
   assert.equal(entity.price.currency, 'USD')
   assert.equal(entity.payload.priceSource, 'snapshot')
 })
 
-test('rejects trip items whose inventory prefix does not match the vertical', () => {
-  const inventoryId = buildFlightInventoryId({
-    airlineCode: 'DL',
-    flightNumber: '123',
-    departDate: '2026-04-01',
-    originCode: 'JFK',
-    destinationCode: 'LAX',
-  })
-
+test('rejects trip items whose inventory id is not a canonical flight id', () => {
   assert.throws(
     () =>
       toBookableEntityFromTripItem(
         buildTripItem({
-          itemType: 'hotel',
-          inventoryId,
+          inventoryId: 'retired:555:2026-04-01:2026-04-05',
+        }),
+      ),
+    BookableEntityValidationError,
+  )
+})
+
+test('rejects trip items stored with an item type that is no longer supported', () => {
+  assert.throws(
+    () =>
+      toBookableEntityFromTripItem(
+        buildTripItem({
+          itemType: 'retired' as TripItem['itemType'],
         }),
       ),
     BookableEntityValidationError,
@@ -335,72 +224,70 @@ test('rejects trip items whose inventory prefix does not match the vertical', ()
 })
 
 test('supports canonical saved items via tripCandidate and direct inventory ids', () => {
-  const hotelInventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
-  const carInventoryId = buildCarInventoryId({
-    providerLocationId: 'phx-airport',
-    pickupDateTime: '2026-04-01T10:00',
-    dropoffDateTime: '2026-04-05T10:00',
-    vehicleClass: 'suv',
-  })
-
   const candidateEntity = toBookableEntityFromSavedItem({
-    id: hotelInventoryId,
-    vertical: 'hotels',
-    title: 'Ace Hotel',
-    subtitle: 'Downtown',
-    price: '$849 total',
-    href: '/hotels/ace-hotel',
-    image: '/img/hotel.jpg',
+    id: flightInventoryId,
+    vertical: 'flights',
+    title: 'Delta 123',
+    subtitle: 'JFK to LAX',
+    price: '$399 total',
+    href: '/flights/itinerary/test',
+    image: '/img/flight.jpg',
     tripCandidate: {
-      itemType: 'hotel',
-      inventoryId: hotelInventoryId,
-      providerInventoryId: 555,
-      priceCents: 84900,
+      itemType: 'flight',
+      inventoryId: flightInventoryId,
+      providerInventoryId: 321,
+      priceCents: 39900,
       currencyCode: 'usd',
-      title: 'Ace Hotel',
-      subtitle: 'Downtown',
+      title: 'Delta 123',
+      subtitle: 'JFK to LAX',
       metadata: {
-        provider: 'Ace Hotel',
-        hotelSlug: 'ace-hotel',
+        carrier: 'Delta',
+        cabinClass: 'economy',
       },
     },
   })
 
   const displayOnlyEntity = toBookableEntityFromSavedItem({
-    id: carInventoryId,
-    vertical: 'cars',
-    title: 'Hertz SUV',
-    subtitle: 'Phoenix Sky Harbor',
-    price: '$67/day',
-    href: '/car-rentals/hertz-phx',
+    id: flightInventoryId,
+    vertical: 'flights',
+    title: 'Delta 123',
+    subtitle: 'JFK to LAX',
+    price: '$399',
+    href: '/flights/itinerary/test',
   })
 
   assert.ok(candidateEntity)
-  assert.equal(candidateEntity?.vertical, 'hotel')
-  assert.equal(candidateEntity?.price.amountCents, 84900)
+  assert.equal(candidateEntity?.vertical, 'flight')
+  assert.equal(candidateEntity?.price.amountCents, 39900)
   assert.equal(candidateEntity?.payload.priceSource, 'snapshot')
 
   assert.ok(displayOnlyEntity)
-  assert.equal(displayOnlyEntity?.vertical, 'car')
+  assert.equal(displayOnlyEntity?.vertical, 'flight')
   assert.equal(displayOnlyEntity?.price.amountCents, null)
-  assert.equal(displayOnlyEntity?.price.displayText, '$67/day')
+  assert.equal(displayOnlyEntity?.price.displayText, '$399')
   assert.equal(displayOnlyEntity?.payload.priceSource, 'display_only')
 })
 
 test('returns null for saved items that cannot be adapted safely', () => {
   const entity = toBookableEntityFromSavedItem({
-    id: 'ace-hotel',
-    vertical: 'hotels',
-    title: 'Ace Hotel',
-    subtitle: 'Downtown',
+    id: 'delta-123',
+    vertical: 'flights',
+    title: 'Delta 123',
+    subtitle: 'JFK to LAX',
+    price: '$399 total',
+    href: '/flights/itinerary/test',
+  })
+
+  assert.equal(entity, null)
+})
+
+test('returns null for saved items stored under a vertical that is no longer supported', () => {
+  const entity = toBookableEntityFromSavedItem({
+    id: 'retired:555:2026-04-01:2026-04-05',
+    vertical: 'retired' as 'flights',
+    title: 'Saved before the flights-only cut',
     price: '$849 total',
-    href: '/hotels/ace-hotel',
+    href: '/saved/legacy',
   })
 
   assert.equal(entity, null)
@@ -422,26 +309,27 @@ test('normalizes currency and rejects malformed canonical entities', () => {
   assert.equal(
     isBookableEntity({
       inventoryId: 'not-canonical',
-      vertical: 'hotel',
+      vertical: 'flight',
       provider: null,
-      title: 'Invalid Hotel',
+      title: 'Invalid Flight',
       subtitle: null,
       imageUrl: null,
       href: null,
       snapshotTimestamp: null,
       price,
       bookingContext: {
-        hotelId: '555',
-        checkInDate: '2026-04-01',
-        checkOutDate: '2026-04-05',
-        roomType: 'suite',
-        occupancy: 2,
+        carrier: 'DL',
+        flightNumber: '123',
+        origin: 'JFK',
+        destination: 'LAX',
+        departDate: '2026-04-01',
       },
       payload: {
         source: 'search',
         priceSource: 'live',
-        providerInventoryId: 555,
-        hotelSlug: 'ace-hotel',
+        providerInventoryId: 321,
+        cabinClass: 'economy',
+        fareCode: 'Y',
       },
     }),
     false,

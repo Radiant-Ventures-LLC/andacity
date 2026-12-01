@@ -10,7 +10,7 @@ export const TRIP_STATUSES = [
 ] as const;
 export type TripStatus = (typeof TRIP_STATUSES)[number];
 
-export const TRIP_ITEM_TYPES = ["hotel", "flight", "car"] as const;
+export const TRIP_ITEM_TYPES = ["flight"] as const;
 export type TripItemType = (typeof TRIP_ITEM_TYPES)[number];
 
 export const TRIP_PRICE_DRIFT_STATUSES = [
@@ -81,47 +81,6 @@ export const TRIP_INTELLIGENCE_STATUSES = [
 export type TripIntelligenceStatus =
   (typeof TRIP_INTELLIGENCE_STATUSES)[number];
 
-export const TRIP_BUNDLING_PRIORITIES = ["high", "medium", "low"] as const;
-export type TripBundlingPriority = (typeof TRIP_BUNDLING_PRIORITIES)[number];
-
-export const TRIP_BUNDLING_GAP_TYPES = [
-  "missing_return_flight",
-  "missing_lodging",
-  "arrival_ground_transport",
-  "missing_car_rental",
-  "date_coverage_gap",
-  "large_idle_gap",
-  "intercity_transfer_gap",
-] as const;
-export type TripBundlingGapType = (typeof TRIP_BUNDLING_GAP_TYPES)[number];
-
-export const TRIP_BUNDLING_SUGGESTION_TYPES = [
-  "add_return_flight",
-  "add_hotel_near_arrival",
-  "add_ground_transport_after_arrival",
-  "add_car_rental_for_stay",
-  "fill_missing_stay_dates",
-  "add_connection_flight",
-] as const;
-export type TripBundlingSuggestionType =
-  (typeof TRIP_BUNDLING_SUGGESTION_TYPES)[number];
-
-export const TRIP_BUNDLING_EXPLANATION_STRENGTHS = [
-  "strong",
-  "moderate",
-  "tentative",
-] as const;
-export type TripBundlingExplanationStrength =
-  (typeof TRIP_BUNDLING_EXPLANATION_STRENGTHS)[number];
-
-export const TRIP_BUNDLING_PRICE_POSITIONS = [
-  "lowest_exact_match",
-  "above_lowest_exact_match",
-  "unknown",
-] as const;
-export type TripBundlingPricePosition =
-  (typeof TRIP_BUNDLING_PRICE_POSITIONS)[number];
-
 export type TripValidationIssue = {
   code: string;
   scope: "availability" | "itinerary";
@@ -181,31 +140,6 @@ export type TripPricingSummary = {
   verticals: TripVerticalPricing[];
 };
 
-export type TripItemHotelAvailabilitySnapshot = {
-  itemType: "hotel";
-  source: "hotel_availability_snapshot";
-  snapshotTimestamp: string | null;
-  hotelAvailabilitySnapshotId: number | null;
-  checkInStart: string | null;
-  checkInEnd: string | null;
-  minNights: number | null;
-  maxNights: number | null;
-  blockedWeekdays: number[];
-};
-
-export type TripItemCarAvailabilitySnapshot = {
-  itemType: "car";
-  source: "car_inventory";
-  snapshotTimestamp: string | null;
-  availabilityStart: string | null;
-  availabilityEnd: string | null;
-  minDays: number | null;
-  maxDays: number | null;
-  blockedWeekdays: number[];
-  locationType: "airport" | "city" | null;
-  locationName: string | null;
-};
-
 export type TripItemFlightAvailabilitySnapshot = {
   itemType: "flight";
   source: "flight_inventory";
@@ -217,15 +151,11 @@ export type TripItemFlightAvailabilitySnapshot = {
   itineraryType: "one-way" | "round-trip" | null;
 };
 
-export type TripItemAvailabilitySnapshot =
-  | TripItemHotelAvailabilitySnapshot
-  | TripItemCarAvailabilitySnapshot
-  | TripItemFlightAvailabilitySnapshot;
+export type TripItemAvailabilitySnapshot = TripItemFlightAvailabilitySnapshot;
 
 export type TripItemInventorySnapshot = {
   id: number | null;
   providerInventoryId: number | null;
-  hotelAvailabilitySnapshotId: number | null;
   bookableEntity: BookableEntity | null;
   availability: TripItemAvailabilitySnapshot | null;
 };
@@ -261,11 +191,7 @@ export type TripItem = {
   issues: TripValidationIssue[];
   startCityName: string | null;
   endCityName: string | null;
-  liveCarLocationType: "airport" | "city" | null;
-  liveCarLocationName: string | null;
-  hotelId: number | null;
   flightItineraryId: number | null;
-  carInventoryId: number | null;
   liveFlightServiceDate: string | null;
   liveFlightDepartureAt: string | null;
   liveFlightArrivalAt: string | null;
@@ -316,95 +242,6 @@ export type TripIntelligenceSummary = {
   issues: TripValidationIssue[];
 };
 
-export type TripBundlingGap = {
-  id: string;
-  gapType: TripBundlingGapType;
-  priority: TripBundlingPriority;
-  targetItemType: TripItemType;
-  title: string;
-  description: string;
-  startDate: string | null;
-  endDate: string | null;
-  cityId: number | null;
-  cityName: string | null;
-  originCityId: number | null;
-  originCityName: string | null;
-  destinationCityId: number | null;
-  destinationCityName: string | null;
-  relatedItemIds: number[];
-};
-
-export type TripBundlingInventoryReference = {
-  inventoryId: string;
-  providerInventoryId?: number;
-  title: string;
-  subtitle: string | null;
-  imageUrl: string | null;
-  priceCents: number;
-  currencyCode: string;
-  meta: string[];
-  href: string | null;
-  availabilityConfidence: AvailabilityConfidenceModel;
-  freshness?: InventoryFreshnessModel;
-};
-
-export type TripBundlingSavingsBreakdown = {
-  currencyCode: string;
-  currentTripBaseTotalCents: number | null;
-  addedComponentBaseCents: number;
-  projectedBundleBaseTotalCents: number | null;
-  selectedComponentBaseCents: number;
-  cheapestExactMatchBaseCents: number | null;
-  deltaFromCheapestExactMatchCents: number | null;
-  pricePosition: TripBundlingPricePosition;
-  summary: string;
-};
-
-export type TripBundlingStrengthIndicator = {
-  level: TripBundlingExplanationStrength;
-  label: string;
-  reason: string;
-};
-
-export type TripBundlingExplanation = {
-  summary: string;
-  why: string[];
-  savings: TripBundlingSavingsBreakdown;
-  constraints: string[];
-  tradeoffs: string[];
-  strength: TripBundlingStrengthIndicator;
-  missingSignals: string[];
-};
-
-export type TripBundlingPricingContext = {
-  currencyCode: string | null;
-  snapshotTotalCents: number | null;
-  hasMixedCurrencies: boolean;
-};
-
-export type TripBundlingSuggestion = {
-  id: string;
-  gapId: string;
-  suggestionType: TripBundlingSuggestionType;
-  priority: TripBundlingPriority;
-  itemType: TripItemType;
-  title: string;
-  description: string;
-  ctaLabel: string;
-  startDate: string | null;
-  endDate: string | null;
-  cityName: string | null;
-  explanation: TripBundlingExplanation;
-  inventory: TripBundlingInventoryReference;
-  tripCandidate: TripItemCandidate;
-};
-
-export type TripBundlingSummary = {
-  generatedAt: string;
-  gaps: TripBundlingGap[];
-  suggestions: TripBundlingSuggestion[];
-};
-
 export type TripDetails = TripListItem & {
   bookingSessionId: string | null;
   notes: string | null;
@@ -414,7 +251,6 @@ export type TripDetails = TripListItem & {
   pricing: TripPricingSummary;
   revalidation: TripRevalidationSummary;
   intelligence: TripIntelligenceSummary;
-  bundling: TripBundlingSummary;
   items: TripItem[];
 };
 
@@ -452,9 +288,7 @@ export type TripRollbackItemSnapshot = {
   inventoryId: string;
   bookingSessionId: string | null;
   position: number;
-  hotelId: number | null;
   flightItineraryId: number | null;
-  carInventoryId: number | null;
   startCityId: number | null;
   endCityId: number | null;
   startDate: string | null;
@@ -501,17 +335,6 @@ export type TripEditTimingImpact = {
   changedItems: TripEditTimingChange[];
 };
 
-export type TripEditBundleImpact = {
-  selectionMode: "recommended" | "manual_override";
-  summary: string;
-  preservedRelatedItemIds: number[];
-  strengthSummary: string;
-  savingsDeltaCents: number | null;
-  savingsSummary: string;
-  explanation: TripBundlingExplanation | null;
-  limitations: string[];
-};
-
 export type TripEditPreview = {
   actionType: TripEditPreviewActionType;
   trip: TripDetails;
@@ -522,7 +345,6 @@ export type TripEditPreview = {
   priceImpact: TripEditPriceImpact;
   timingImpact: TripEditTimingImpact;
   coherenceImpact: TripEditCoherenceImpact;
-  bundleImpact: TripEditBundleImpact | null;
 };
 
 export type TripAppliedChange = {

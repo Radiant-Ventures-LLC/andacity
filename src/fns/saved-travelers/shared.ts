@@ -11,7 +11,6 @@ import {
   toNullableDate,
   toNullableEmail,
   toNullablePhone,
-  toNullablePositiveInteger,
   toNullableText,
 } from "~/fns/travelers/shared";
 
@@ -88,7 +87,6 @@ export const withSavedTravelerDefaults = (
     issuingCountry: toNullableText(value.issuingCountry),
     knownTravelerNumber: toNullableText(value.knownTravelerNumber),
     redressNumber: toNullableText(value.redressNumber),
-    driverAge: toNullablePositiveInteger(value.driverAge),
     label: toNullableText(value.label),
     isDefault: Boolean(value.isDefault),
     createdAt: normalizeTimestamp(value.createdAt || now),

@@ -30,14 +30,10 @@ type SearchCacheResultLike<T extends SearchEntity = SearchEntity> =
 
 const DEFAULT_CACHE_TTLS_MS: Record<SearchCacheVertical, number> = {
   flight: 5 * 60 * 1000,
-  hotel: 10 * 60 * 1000,
-  car: 10 * 60 * 1000,
 }
 
 const DEFAULT_PAGE_SIZES: Record<SearchCacheVertical, number> = {
   flight: 6,
-  hotel: 24,
-  car: 6,
 }
 
 const DEFAULT_MAX_ENTRIES = 200
@@ -48,7 +44,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isSearchCacheVertical = (value: unknown): value is SearchCacheVertical =>
-  value === 'flight' || value === 'hotel' || value === 'car'
+  value === 'flight'
 
 const cloneCacheValue = <TValue>(value: TValue): TValue => {
   if (typeof globalThis.structuredClone === 'function') {
@@ -165,82 +161,6 @@ const normalizeFlightSearchParamsForCache = (params: SearchCacheParams) => {
   }
 }
 
-const normalizeHotelSearchParamsForCache = (params: SearchCacheParams) => {
-  return {
-    location: normalizeOptionalToken(
-      getNestedValue(params, 'citySlug', 'hotelSlug', 'location', 'query', 'city'),
-    ),
-    checkIn: normalizeOptionalToken(getNestedValue(params, 'checkIn', 'checkInDate')),
-    checkOut: normalizeOptionalToken(getNestedValue(params, 'checkOut', 'checkOutDate')),
-    occupancy: toInteger(getNestedValue(params, 'occupancy', 'adults'), 2, {
-      min: 1,
-      max: 12,
-    }),
-    rooms: toInteger(getNestedValue(params, 'rooms'), 1, {
-      min: 1,
-      max: 8,
-    }),
-    sort: normalizeOptionalToken(getNestedValue(params, 'sort'), 'recommended'),
-    page: toInteger(getNestedValue(params, 'page'), 1, {
-      min: 1,
-      max: 999,
-    }),
-    pageSize: toInteger(getNestedValue(params, 'pageSize', 'limit'), DEFAULT_PAGE_SIZES.hotel, {
-      min: 1,
-      max: 60,
-    }),
-    priceRange: normalizeStringArrayForCache(getNestedValue(params, 'priceRange')),
-    starRating: normalizeStringArrayForCache(getNestedValue(params, 'starRating', 'stars')),
-    guestRating: normalizeStringArrayForCache(getNestedValue(params, 'guestRating', 'rating')),
-    amenities: normalizeStringArrayForCache(getNestedValue(params, 'amenities')),
-  }
-}
-
-const normalizeCarSearchParamsForCache = (params: SearchCacheParams) => {
-  return {
-    location: normalizeOptionalToken(
-      getNestedValue(
-        params,
-        'airport',
-        'airportCode',
-        'citySlug',
-        'pickupLocation',
-        'pickupLocationId',
-        'location',
-        'query',
-      ),
-    ),
-    pickupDateTime: normalizeOptionalToken(getNestedValue(params, 'pickupDateTime', 'pickupDate')),
-    dropoffDateTime: normalizeOptionalToken(
-      getNestedValue(params, 'dropoffDateTime', 'dropoffDate'),
-    ),
-    vehicleClass: serializeCacheArray(
-      normalizeStringArrayForCache(getNestedValue(params, 'vehicleClass', 'vehicleClasses', 'class')),
-    ),
-    sort: normalizeOptionalToken(getNestedValue(params, 'sort'), 'recommended'),
-    page: toInteger(getNestedValue(params, 'page'), 1, {
-      min: 1,
-      max: 999,
-    }),
-    pageSize: toInteger(getNestedValue(params, 'pageSize', 'limit'), DEFAULT_PAGE_SIZES.car, {
-      min: 1,
-      max: 60,
-    }),
-    pickupType: normalizeOptionalToken(getNestedValue(params, 'pickupType', 'pickup')),
-    transmission: normalizeOptionalToken(getNestedValue(params, 'transmission')),
-    seatsMin:
-      getNestedValue(params, 'seatsMin', 'seats') == null
-        ? 'any'
-        : String(
-            toInteger(getNestedValue(params, 'seatsMin', 'seats'), 1, {
-              min: 1,
-              max: 12,
-            }),
-          ),
-    priceBand: normalizeOptionalToken(getNestedValue(params, 'priceBand', 'price', 'priceRange')),
-  }
-}
-
 export const normalizeSearchParamsForCache = (
   vertical: SearchCacheVertical,
   params: SearchCacheParams,
@@ -249,94 +169,27 @@ export const normalizeSearchParamsForCache = (
     throw new Error(`Unsupported search cache vertical: ${String(vertical)}`)
   }
 
-  const normalizedParams = isRecord(params) ? params : {}
-  if (vertical === 'flight') return normalizeFlightSearchParamsForCache(normalizedParams)
-  if (vertical === 'hotel') return normalizeHotelSearchParamsForCache(normalizedParams)
-  return normalizeCarSearchParamsForCache(normalizedParams)
+  return normalizeFlightSearchParamsForCache(isRecord(params) ? params : {})
 }
 
 export const getSearchCacheKey = (vertical: SearchCacheVertical, params: SearchCacheParams) => {
   const normalized = normalizeSearchParamsForCache(vertical, params)
 
-  if (vertical === 'flight') {
-    return [
-      'flights',
-      normalized.origin,
-      normalized.destination,
-      normalized.departDate,
-      `return=${normalized.returnDate}`,
-      `pax=${normalized.passengers}`,
-      `trip=${normalized.itineraryType}`,
-      `cabin=${normalized.cabinClass}`,
-      `sort=${normalized.sort}`,
-      `page=${normalized.page}`,
-      `size=${normalized.pageSize}`,
-      `stops=${normalized.maxStops}`,
-      `depart=${serializeCacheArray(normalized.departureWindows as string[])}`,
-      `arrive=${serializeCacheArray(normalized.arrivalWindows as string[])}`,
-      `price=${normalized.priceBand}`,
-    ].join(':')
-  }
-
-  if (vertical === 'hotel') {
-    return [
-      'hotels',
-      normalized.location,
-      normalized.checkIn,
-      normalized.checkOut,
-      `occ=${normalized.occupancy}`,
-      `rooms=${normalized.rooms}`,
-      `sort=${normalized.sort}`,
-      `page=${normalized.page}`,
-      `size=${normalized.pageSize}`,
-      `price=${serializeCacheArray(normalized.priceRange as string[])}`,
-      `stars=${serializeCacheArray(normalized.starRating as string[])}`,
-      `rating=${serializeCacheArray(normalized.guestRating as string[])}`,
-      `amenities=${serializeCacheArray(normalized.amenities as string[])}`,
-    ].join(':')
-  }
-
-  const rawCarLocation = String(
-    getNestedValue(
-      params,
-      'airport',
-      'airportCode',
-      'pickupLocation',
-      'pickupLocationId',
-      'citySlug',
-      'location',
-      'query',
-    ) ?? '',
-  ).trim()
-  const carLocation =
-    /^[A-Za-z]{3}$/.test(rawCarLocation) ? rawCarLocation.toUpperCase() : normalized.location
-  const isCanonicalAirportCarKey =
-    /^[A-Za-z]{3}$/.test(rawCarLocation) &&
-    normalized.vehicleClass === 'any' &&
-    normalized.sort === 'recommended' &&
-    normalized.page === 1 &&
-    normalized.pageSize === DEFAULT_PAGE_SIZES.car &&
-    normalized.pickupType === 'airport' &&
-    normalized.transmission === 'any' &&
-    normalized.seatsMin === 'any' &&
-    normalized.priceBand === 'any'
-
-  if (isCanonicalAirportCarKey) {
-    return ['car', carLocation, normalized.pickupDateTime, normalized.dropoffDateTime].join(':')
-  }
-
   return [
-    'cars',
-    carLocation,
-    normalized.pickupDateTime,
-    normalized.dropoffDateTime,
-    `class=${normalized.vehicleClass}`,
+    'flights',
+    normalized.origin,
+    normalized.destination,
+    normalized.departDate,
+    `return=${normalized.returnDate}`,
+    `pax=${normalized.passengers}`,
+    `trip=${normalized.itineraryType}`,
+    `cabin=${normalized.cabinClass}`,
     `sort=${normalized.sort}`,
     `page=${normalized.page}`,
     `size=${normalized.pageSize}`,
-    `pickup=${normalized.pickupType}`,
-    `transmission=${normalized.transmission}`,
-    `seats=${normalized.seatsMin}`,
+    `stops=${normalized.maxStops}`,
+    `depart=${serializeCacheArray(normalized.departureWindows as string[])}`,
+    `arrive=${serializeCacheArray(normalized.arrivalWindows as string[])}`,
     `price=${normalized.priceBand}`,
   ].join(':')
 }

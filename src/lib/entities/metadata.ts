@@ -6,8 +6,6 @@ import type {
 
 const SINGULAR_LABELS = {
   flight: "flight",
-  hotel: "hotel",
-  car: "car rental",
 } as const;
 
 const toText = (value: unknown) => {
@@ -31,24 +29,8 @@ const formatIsoDate = (value: string | null | undefined) => {
   }).format(date);
 };
 
-const formatDateRange = (route: ParsedBookableEntityRoute) => {
-  if (route.parsedInventory.vertical === "flight") {
-    return formatIsoDate(route.parsedInventory.departDate);
-  }
-
-  if (route.parsedInventory.vertical === "hotel") {
-    return [formatIsoDate(route.parsedInventory.checkInDate), formatIsoDate(route.parsedInventory.checkOutDate)]
-      .filter((value): value is string => Boolean(value))
-      .join(" to ");
-  }
-
-  return [
-    formatIsoDate(route.parsedInventory.pickupDateTime.slice(0, 10)),
-    formatIsoDate(route.parsedInventory.dropoffDateTime.slice(0, 10)),
-  ]
-    .filter((value): value is string => Boolean(value))
-    .join(" to ");
-};
+const formatDateRange = (route: ParsedBookableEntityRoute) =>
+  formatIsoDate(route.parsedInventory.departDate);
 
 const resolveResolvedTitle = (page: Extract<BookableEntityPageLoadResult, { kind: "resolved" | "unavailable" | "revalidation_required" }>) => {
   const dateRange = formatDateRange(page.route);

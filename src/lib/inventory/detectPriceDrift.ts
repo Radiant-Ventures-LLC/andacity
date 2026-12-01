@@ -48,10 +48,6 @@ const normalizePriceQuote = (quote: PriceQuote | null | undefined): PriceQuote |
   }
 
   const base = toFiniteNumber(quote.base)
-  const daily = toFiniteNumber(quote.daily)
-  const days = toFiniteNumber(quote.days)
-  const nightly = toFiniteNumber(quote.nightly)
-  const nights = toFiniteNumber(quote.nights)
   const taxes = toFiniteNumber(quote.taxes)
   const fees = toFiniteNumber(quote.fees)
 
@@ -59,10 +55,6 @@ const normalizePriceQuote = (quote: PriceQuote | null | undefined): PriceQuote |
     currency,
     amount,
     ...(base != null ? { base } : {}),
-    ...(daily != null ? { daily } : {}),
-    ...(days != null ? { days } : {}),
-    ...(nightly != null ? { nightly } : {}),
-    ...(nights != null ? { nights } : {}),
     ...(taxes != null ? { taxes } : {}),
     ...(fees != null ? { fees } : {}),
   }
@@ -80,11 +72,6 @@ const compareOptionalMoneyField = (
   if (leftCents == null || rightCents == null) return false
 
   return Math.abs(leftCents - rightCents) <= toleranceCents
-}
-
-const compareOptionalCountField = (left: number | undefined, right: number | undefined) => {
-  if (left == null || right == null) return true
-  return left === right
 }
 
 const pricesMatch = (
@@ -110,12 +97,8 @@ const pricesMatch = (
 
   return (
     compareOptionalMoneyField(snapshotPrice.base, livePrice.base, amountToleranceCents) &&
-    compareOptionalMoneyField(snapshotPrice.daily, livePrice.daily, amountToleranceCents) &&
-    compareOptionalMoneyField(snapshotPrice.nightly, livePrice.nightly, amountToleranceCents) &&
     compareOptionalMoneyField(snapshotPrice.taxes, livePrice.taxes, amountToleranceCents) &&
-    compareOptionalMoneyField(snapshotPrice.fees, livePrice.fees, amountToleranceCents) &&
-    compareOptionalCountField(snapshotPrice.days, livePrice.days) &&
-    compareOptionalCountField(snapshotPrice.nights, livePrice.nights)
+    compareOptionalMoneyField(snapshotPrice.fees, livePrice.fees, amountToleranceCents)
   )
 }
 
@@ -130,11 +113,8 @@ const resolveProviderAdapter = (
   if (!parsedInventory) return null
 
   const getProviderFn = options.getProviderFn || getProvider
-  const parsedProvider =
-    parsedInventory.vertical === 'hotel' ? normalizeProviderKey(parsedInventory.provider) : ''
   const candidates = [
     normalizeProviderKey(options.provider),
-    parsedProvider,
     normalizeProviderKey(parsedInventory.vertical),
   ]
 

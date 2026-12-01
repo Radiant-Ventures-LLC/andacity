@@ -14,7 +14,7 @@ export const RouterHead = component$(() => {
 
   const routeDescription = findMeta(head.meta, 'name', 'description')?.content?.trim()
   const description =
-    routeDescription || 'Book hotels, flights, and cars with clean comparison and transparent totals.'
+    routeDescription || 'Search and compare flights with transparent totals.'
 
   // Canonical: prefer route-provided canonical link if present, otherwise build from path (NO query by default).
   // We intentionally do NOT canonicalize loc.url.search globally because it creates infinite permutations.
@@ -23,7 +23,7 @@ export const RouterHead = component$(() => {
     routeCanonical ||
     getCanonicalHref(baseUrl, { pathname: loc.url.pathname, searchParams: loc.url.searchParams })
 
-  // Robots: route-level wins (eg /search => noindex,follow; hotel params => noindex,follow)
+  // Robots: route-level wins (eg /search => noindex,follow)
   // If no route robots set, fall back to env indexing policy.
   const routeRobots = findMeta(head.meta, 'name', 'robots')?.content?.trim() || null
   const robots = routeRobots
@@ -162,13 +162,6 @@ const buildWebSiteJsonLd = (baseUrl: URL) => {
     '@type': 'WebSite',
     name: 'Andacity Travel',
     url: origin,
-    potentialAction: [
-      {
-        '@type': 'SearchAction',
-        target: `${origin}/hotels?destination={search_term_string}`,
-        'query-input': 'required name=search_term_string',
-      },
-    ],
   }
 }
 

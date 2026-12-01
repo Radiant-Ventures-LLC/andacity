@@ -2,7 +2,7 @@
  * CLAUDE-UI-003 — Global shell sample: responsive header.
  *
  * DEV / DESIGN-SAMPLE ONLY (rendered at /dev/ui-shell). Sticky, adaptive
- * (condenses on scroll), with fast vertical access, a product-native search
+ * (condenses on scroll), with fast nav access, a product-native search
  * affordance, the polished ThemeController, a Trips/account entry, and an
  * accessible mobile sheet. Consumes the `--ui-*` foundation tokens.
  */
@@ -37,10 +37,10 @@ const SearchPill = component$(() => (
     type="button"
     class="hidden items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition hover:brightness-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ui-ring)] lg:inline-flex"
     style="background:var(--ui-surface-muted);border:1px solid var(--ui-border);color:var(--ui-text-muted)"
-    aria-label="Search flights, hotels, and cars"
+    aria-label="Search flights"
   >
     <SearchIcon />
-    <span>Search flights, hotels, cars</span>
+    <span>Search flights</span>
   </button>
 ));
 
@@ -141,7 +141,7 @@ export const SampleHeader = component$((props: { stickyTop?: string }) => {
           style="background:var(--ui-surface-muted);border:1px solid var(--ui-border);color:var(--ui-text-muted)"
         >
           <SearchIcon />
-          Where to? Search flights, hotels, cars
+          Where to? Search flights
         </button>
       </div>
 

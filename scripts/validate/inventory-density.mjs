@@ -42,8 +42,6 @@ const printHumanSummary = (report) => {
     `horizon=${report.config.horizonDays} days (${report.config.horizonStartDate} -> ${report.config.horizonEndDate})`,
     `cities=${report.config.cityCount}`,
     `flight routes=${report.flights.totalDirectedRoutes}, estimated itineraries=${report.flights.estimatedItineraryRows}, estimated fares=${report.flights.estimatedFareRows}`,
-    `hotels=${report.hotels.totalHotels}, min nightly=${report.hotels.globalMinimumNightly}, min 2-night ratio=${report.hotels.globalMinimumContinuityRatio}`,
-    `cars=${report.cars.totalInventory}, min nightly=${report.cars.globalMinimumNightly}, min weeklong pass rate=${report.cars.weeklongPassRateMinimum}`,
     `storage estimate=${report.storage.estimatedGb} GB`,
   ];
 

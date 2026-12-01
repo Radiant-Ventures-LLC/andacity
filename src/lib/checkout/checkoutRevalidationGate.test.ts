@@ -44,9 +44,9 @@ const buildItemResult = (
   overrides: Partial<CheckoutItemRevalidationResult> = {},
 ): CheckoutItemRevalidationResult => ({
   tripItemId: 1,
-  itemType: "hotel",
-  vertical: "hotel",
-  title: "Ace Palm Hotel",
+  itemType: "flight",
+  vertical: "flight",
+  title: "Delta 123",
   subtitle: null,
   status: "passed",
   message: "Still valid.",
@@ -65,29 +65,25 @@ const buildItemResult = (
     totalAmountCents: 92000,
   },
   previousInventory: {
-    inventoryId:
-      "hotel:expedia:hotel-123:offer-abc:rate-flex:breakfast:flex:deluxe:2:2026-04-10:2026-04-14",
+    inventoryId: "flight:DL:123:2026-04-10:JFK:LAX",
     providerInventoryId: 555,
-    hotelAvailabilitySnapshotId: 12,
     availability: null,
     bookableEntity: null,
     providerMetadata: {
-      provider: "expedia",
+      provider: "flight-default",
     },
   },
   currentInventory: {
-    inventoryId:
-      "hotel:expedia:hotel-123:offer-abc:rate-flex:breakfast:flex:deluxe:2:2026-04-10:2026-04-14",
+    inventoryId: "flight:DL:123:2026-04-10:JFK:LAX",
     providerInventoryId: 555,
-    hotelAvailabilitySnapshotId: null,
     availability: null,
     bookableEntity: null,
     providerMetadata: {
-      provider: "expedia",
+      provider: "flight-default",
     },
   },
   providerMetadata: {
-    provider: "expedia",
+    provider: "flight-default",
   },
   ...overrides,
 });
@@ -128,6 +124,7 @@ test("builds a failed revalidation summary with granular counts", () => {
       buildItemResult(),
       buildItemResult({
         tripItemId: 2,
+        title: "Delta 456",
         status: "price_changed",
         currentPricing: {
           currencyCode: "USD",
@@ -139,6 +136,7 @@ test("builds a failed revalidation summary with granular counts", () => {
       }),
       buildItemResult({
         tripItemId: 3,
+        title: "Delta 789",
         status: "unavailable",
         currentPricing: null,
         currentInventory: null,

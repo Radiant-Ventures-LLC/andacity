@@ -6,8 +6,6 @@ import { normalizeTimestamp } from "~/fns/travelers/shared";
 
 const INCOMPLETE_CODES = new Set<TravelerValidationIssue["code"]>([
   "MISSING_REQUIRED_FIELD",
-  "MISSING_PRIMARY_GUEST",
-  "MISSING_PRIMARY_DRIVER",
   "PASSENGER_COUNT_MISMATCH",
   "TRAVELER_ASSIGNMENT_MISSING",
   "DOCUMENT_REQUIRED",
@@ -18,7 +16,6 @@ const INVALID_CODES = new Set<TravelerValidationIssue["code"]>([
   "INVALID_EMAIL",
   "INVALID_PHONE",
   "DOCUMENT_EXPIRED",
-  "DRIVER_AGE_INVALID",
 ]);
 
 export const buildTravelerValidationSummary = (input: {
@@ -32,9 +29,7 @@ export const buildTravelerValidationSummary = (input: {
   const assignmentMismatchCount = issues.filter(
     (issue) =>
       issue.code === "PASSENGER_COUNT_MISMATCH" ||
-      issue.code === "TRAVELER_ASSIGNMENT_MISSING" ||
-      issue.code === "MISSING_PRIMARY_GUEST" ||
-      issue.code === "MISSING_PRIMARY_DRIVER",
+      issue.code === "TRAVELER_ASSIGNMENT_MISSING",
   ).length;
   const missingTravelerCount = issues.filter((issue) =>
     INCOMPLETE_CODES.has(issue.code),

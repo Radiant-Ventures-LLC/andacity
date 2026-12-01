@@ -1,8 +1,7 @@
 export const DEFAULT_CURRENCY_CODE = 'USD'
-export const HOTEL_ESTIMATED_TAX_RATE = 0.14
 
-export type PriceQualifierUnit = 'night' | 'day' | 'traveler'
-export type PriceVertical = 'hotel' | 'car' | 'flight'
+export type PriceQualifierUnit = 'traveler'
+export type PriceVertical = 'flight'
 export type PriceChangeStatus = 'increased' | 'decreased' | 'unchanged' | 'unavailable'
 
 export type PriceChange = {
@@ -138,8 +137,6 @@ export const formatMoneyFromCents = (
 }
 
 export const formatPriceQualifier = (unit: PriceQualifierUnit | null | undefined) => {
-  if (unit === 'night') return '/night'
-  if (unit === 'day') return '/day'
   if (unit === 'traveler') return '/traveler'
   return ''
 }
@@ -150,8 +147,6 @@ export const formatUnitCountLabel = (
 ) => {
   const count = toPositiveInt(unitCount)
   if (!count) return null
-  if (unit === 'night') return pluralize(count, 'night')
-  if (unit === 'day') return pluralize(count, 'day')
   if (unit === 'traveler') return pluralize(count, 'traveler')
   return null
 }
@@ -240,90 +235,6 @@ export const describePriceChangeCollection = (changes: Array<PriceChange | null 
   return `Availability refreshed. ${parts.join(' and ')}.`
 }
 
-export const buildHotelPriceDisplay = (input: {
-  currencyCode: string | null | undefined
-  nightlyRate: number | null | undefined
-  nights?: number | null
-  rooms?: number | null
-  previousNightlyRate?: number | null
-  supportText?: string | null
-}): PriceDisplayContract => {
-  const nights = toPositiveInt(input.nights)
-  const rooms = toPositiveInt(input.rooms) || 1
-  const unitCount = nights ? nights * rooms : null
-  const baseAmount = normalizeAmount(input.nightlyRate)
-  const baseTotalAmount = baseAmount != null && unitCount ? baseAmount * unitCount : null
-  const estimatedFeesAmount =
-    baseTotalAmount == null ? null : Math.round(baseTotalAmount * HOTEL_ESTIMATED_TAX_RATE)
-  const totalAmount =
-    baseTotalAmount == null || estimatedFeesAmount == null
-      ? null
-      : baseTotalAmount + estimatedFeesAmount
-
-  return {
-    currencyCode: normalizeCurrencyCode(input.currencyCode),
-    baseAmount,
-    baseLabel: 'Base rate',
-    baseQualifier: 'night',
-    unitCount,
-    unitCountLabel:
-      nights == null
-        ? null
-        : rooms > 1
-          ? `${pluralize(nights, 'night')} · ${pluralize(rooms, 'room')}`
-          : pluralize(nights, 'night'),
-    baseTotalAmount,
-    baseTotalLabel: baseTotalAmount == null ? null : 'Base stay total',
-    estimatedFeesAmount,
-    estimatedFeesLabel: estimatedFeesAmount == null ? null : 'Estimated taxes & fees',
-    totalAmount,
-    totalLabel: totalAmount == null ? null : 'Estimated total',
-    supportText:
-      toNullableLabel(input.supportText) ||
-      'Taxes and fees are estimated from current policy data.',
-    delta: buildPriceChange({
-      label: 'Nightly rate',
-      previousAmount: input.previousNightlyRate,
-      currentAmount: baseAmount,
-    }),
-  }
-}
-
-export const buildCarPriceDisplay = (input: {
-  currencyCode: string | null | undefined
-  dailyRate: number | null | undefined
-  days?: number | null
-  previousDailyRate?: number | null
-  supportText?: string | null
-}): PriceDisplayContract => {
-  const days = toPositiveInt(input.days)
-  const baseAmount = normalizeAmount(input.dailyRate)
-  const baseTotalAmount = baseAmount != null && days ? baseAmount * days : null
-
-  return {
-    currencyCode: normalizeCurrencyCode(input.currencyCode),
-    baseAmount,
-    baseLabel: 'Base rate',
-    baseQualifier: 'day',
-    unitCount: days,
-    unitCountLabel: formatUnitCountLabel('day', days),
-    baseTotalAmount,
-    baseTotalLabel: baseTotalAmount == null ? null : 'Base rental total',
-    estimatedFeesAmount: null,
-    estimatedFeesLabel: null,
-    totalAmount: null,
-    totalLabel: null,
-    supportText:
-      toNullableLabel(input.supportText) ||
-      'Taxes, counter surcharges, protection products, and extras are shown later.',
-    delta: buildPriceChange({
-      label: 'Daily rate',
-      previousAmount: input.previousDailyRate,
-      currentAmount: baseAmount,
-    }),
-  }
-}
-
 export const buildFlightPriceDisplay = (input: {
   currencyCode: string | null | undefined
   fare: number | null | undefined
@@ -403,10 +314,7 @@ export const readStoredPriceDisplayMetadata = (
   const raw = metadata.priceDisplay
   if (!isRecord(raw)) return null
 
-  const vertical =
-    raw.vertical === 'hotel' || raw.vertical === 'car' || raw.vertical === 'flight'
-      ? raw.vertical
-      : null
+  const vertical = raw.vertical === 'flight' ? raw.vertical : null
   if (!vertical) return null
 
   const baseAmountCents = Number.parseInt(String(raw.baseAmountCents || ''), 10)
@@ -417,10 +325,7 @@ export const readStoredPriceDisplayMetadata = (
     vertical,
     baseAmountCents,
     baseLabel: String(raw.baseLabel || 'Base price').trim() || 'Base price',
-    baseQualifier:
-      raw.baseQualifier === 'night' || raw.baseQualifier === 'day' || raw.baseQualifier === 'traveler'
-        ? raw.baseQualifier
-        : null,
+    baseQualifier: raw.baseQualifier === 'traveler' ? raw.baseQualifier : null,
     unitCount: toPositiveInt(Number(raw.unitCount)) || null,
     unitCountLabel: toNullableLabel(raw.unitCountLabel as string | null | undefined),
     baseTotalAmountCents: toNonNegativeInt(raw.baseTotalAmountCents),

@@ -51,10 +51,6 @@ export const validateCheckoutTravelers = async (input: {
   const profileIssues = requirements.flatMap((group) => {
     const assigned = matchingAssignments(assignments, group);
     const requiresPassport = Boolean(group.metadata?.requiresPassport);
-    const minimumDriverAge =
-      typeof group.metadata?.minimumDriverAge === "number"
-        ? group.metadata.minimumDriverAge
-        : null;
 
     return assigned.flatMap((assignment) => {
       const profile = profiles.find(
@@ -68,7 +64,6 @@ export const validateCheckoutTravelers = async (input: {
         checkoutItemKey: group.checkoutItemKey,
         role: group.role,
         groupId: group.id,
-        minimumDriverAge,
         requiresPassport,
       });
     });

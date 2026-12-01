@@ -1,6 +1,4 @@
-import { mapCarSearchParams, CarSearchParamsError } from '~/lib/providers/car/mapCarSearchParams'
 import { mapFlightSearchParams, FlightSearchParamsError } from '~/lib/providers/flight/mapFlightSearchParams'
-import { mapHotelSearchParams, HotelSearchParamsError } from '~/lib/providers/hotel/mapHotelSearchParams'
 import type { ProviderAdapter } from '~/lib/providers/providerAdapter'
 import { getProvider, listSearchProviders } from '~/lib/providers/providerRegistry'
 import { resolveLocationBySearchSlug } from '~/lib/location/location-repo.server'
@@ -34,10 +32,7 @@ type SearchServiceDependencies = {
   now?: () => number
 }
 
-type FlightProviderRequest = ReturnType<typeof mapFlightSearchParams>
-type HotelProviderRequest = ReturnType<typeof mapHotelSearchParams>
-type CarProviderRequest = ReturnType<typeof mapCarSearchParams>
-type ProviderRequest = FlightProviderRequest | HotelProviderRequest | CarProviderRequest
+type ProviderRequest = ReturnType<typeof mapFlightSearchParams>
 
 type SearchExecutionPlan = {
   request: SearchRequest
@@ -101,58 +96,22 @@ const toSearchParams = async (
   request: SearchRequest,
   dependencies: Required<SearchServiceDependencies>,
 ): Promise<SearchParams> => {
-  if (request.type === 'flight') {
-    const [originLocation, destinationLocation] = await Promise.all([
-      request.origin ? dependencies.resolveLocationBySearchSlug(request.origin) : Promise.resolve(null),
-      request.destination
-        ? dependencies.resolveLocationBySearchSlug(request.destination)
-        : Promise.resolve(null),
-    ])
-
-    return {
-      vertical: 'flight',
-      origin: request.origin,
-      destination: request.destination,
-      departDate: request.departDate,
-      returnDate: request.returnDate,
-      originLocation,
-      destinationLocation,
-      passengers: 1,
-    }
-  }
-
-  if (request.type === 'hotel') {
-    const destinationLocation = request.city
-      ? await dependencies.resolveLocationBySearchSlug(request.city)
-      : null
-
-    return {
-      vertical: 'hotel',
-      destination: request.city,
-      destinationLocation,
-      checkInDate: request.checkIn,
-      checkOutDate: request.checkOut,
-      occupancy: 2,
-      rooms: 1,
-    }
-  }
-
-  const airportLocation = request.airport
-    ? await dependencies.resolveLocationBySearchSlug(request.airport)
-    : null
-  const pickupDate = request.pickupDate
-  const dropoffDate = request.dropoffDate
+  const [originLocation, destinationLocation] = await Promise.all([
+    request.origin ? dependencies.resolveLocationBySearchSlug(request.origin) : Promise.resolve(null),
+    request.destination
+      ? dependencies.resolveLocationBySearchSlug(request.destination)
+      : Promise.resolve(null),
+  ])
 
   return {
-    vertical: 'car',
-    pickupLocation: request.airport,
-    dropoffLocation: request.airport,
-    pickupLocationData: airportLocation,
-    dropoffLocationData: airportLocation,
-    pickupDate,
-    dropoffDate,
-    departDate: pickupDate,
-    returnDate: dropoffDate,
+    vertical: 'flight',
+    origin: request.origin,
+    destination: request.destination,
+    departDate: request.departDate,
+    returnDate: request.returnDate,
+    originLocation,
+    destinationLocation,
+    passengers: 1,
   }
 }
 
@@ -169,11 +128,7 @@ const getErrorCodeFromValidationMessage = (message: string): SearchRequestErrorC
 }
 
 const toExecutionError = (error: unknown) => {
-  if (
-    error instanceof FlightSearchParamsError ||
-    error instanceof HotelSearchParamsError ||
-    error instanceof CarSearchParamsError
-  ) {
+  if (error instanceof FlightSearchParamsError) {
     const code = getErrorCodeFromValidationMessage(error.message)
     const status = code === 'LOCATION_NOT_FOUND' ? 404 : 400
     return new SearchExecutionError(code, error.message, { status })
@@ -184,65 +139,20 @@ const toExecutionError = (error: unknown) => {
 
 const validateAndMapRequest = (params: SearchParams): ProviderRequest => {
   try {
-    if (params.vertical === 'flight') {
-      return mapFlightSearchParams(params)
-    }
-
-    if (params.vertical === 'hotel') {
-      return mapHotelSearchParams(params)
-    }
-
-    return mapCarSearchParams(params)
+    return mapFlightSearchParams(params)
   } catch (error) {
     throw toExecutionError(error)
   }
 }
 
-const buildCacheParams = (
-  request: SearchRequest,
-  providerRequest: ProviderRequest,
-): SearchCacheParams => {
-  if (request.type === 'flight') {
-    const flightRequest = providerRequest as FlightProviderRequest
-    return {
-      origin: flightRequest.originIata,
-      destination: flightRequest.destinationIata,
-      departDate: flightRequest.departDate,
-      returnDate: flightRequest.returnDate,
-      itineraryType: flightRequest.itineraryType,
-      passengers: flightRequest.passengers,
-    }
-  }
-
-  if (request.type === 'hotel') {
-    const hotelRequest = providerRequest as HotelProviderRequest
-    return {
-      citySlug: request.city || hotelRequest.citySlug,
-      checkIn: hotelRequest.checkInDate,
-      checkOut: hotelRequest.checkOutDate,
-      occupancy: hotelRequest.occupancy,
-      rooms: hotelRequest.rooms,
-      sort: hotelRequest.sort,
-      priceRange: hotelRequest.filters.priceRanges,
-      starRating: hotelRequest.filters.starRatings,
-      guestRating: hotelRequest.filters.guestRatingMin == null ? [] : [hotelRequest.filters.guestRatingMin * 2],
-      amenities: hotelRequest.filters.amenities,
-    }
-  }
-
-  const carRequest = providerRequest as CarProviderRequest
-  return {
-    pickupLocation: request.airport || carRequest.citySlug,
-    pickupDate: carRequest.pickupDate,
-    dropoffDate: carRequest.dropoffDate,
-    sort: carRequest.sort,
-    vehicleClass: carRequest.filters.vehicleClassKeys,
-    pickupType: carRequest.filters.pickupType || 'airport',
-    transmission: carRequest.filters.transmission,
-    seatsMin: carRequest.filters.seatsMin,
-    priceBand: carRequest.filters.priceBand,
-  }
-}
+const buildCacheParams = (providerRequest: ProviderRequest): SearchCacheParams => ({
+  origin: providerRequest.originIata,
+  destination: providerRequest.destinationIata,
+  departDate: providerRequest.departDate,
+  returnDate: providerRequest.returnDate,
+  itineraryType: providerRequest.itineraryType,
+  passengers: providerRequest.passengers,
+})
 
 const dedupeProviders = (providers: ProviderAdapter[]) => {
   const deduped = new Map<string, ProviderAdapter>()
@@ -521,7 +431,7 @@ const prepareSearchExecution = async (
 ): Promise<SearchExecutionPlan> => {
   const searchParams = await toSearchParams(request, dependencies)
   const providerRequest = validateAndMapRequest(searchParams)
-  const cacheParams = buildCacheParams(request, providerRequest)
+  const cacheParams = buildCacheParams(providerRequest)
   const searchKey = getSearchCacheKey(request.type, cacheParams)
   const providers = resolveProviders(request, dependencies)
   const providerLabels = getProviderLabels(providers)

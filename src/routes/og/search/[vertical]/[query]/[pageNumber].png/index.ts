@@ -30,7 +30,7 @@ export const onGet: RequestHandler = async ({ params, url, headers, send, cacheC
   headers.set('content-type', 'image/png')
 
   const qHuman = safeTitleQuery(query)
-  const verticalLabel = vertical === 'autos' ? 'Cars' : capitalize(vertical)
+  const verticalLabel = capitalize(vertical)
 
   let title = `${verticalLabel} search`
   let subtitle = qHuman.length > 56 ? qHuman.slice(0, 56).trim() + '…' : qHuman
@@ -228,7 +228,7 @@ const money = (amount: number, currency: string) => {
 
 const normalizeVertical = (raw: string | undefined): SearchVertical | null => {
   const v = String(raw || '').toLowerCase()
-  if (v === 'hotels' || v === 'flights' || v === 'autos') return v
+  if (v === 'flights') return v
   return null
 }
 
@@ -268,7 +268,7 @@ const capitalize = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1)
    Types
 ----------------------------- */
 
-type SearchVertical = 'hotels' | 'flights' | 'autos'
+type SearchVertical = 'flights'
 
 type OgStats = {
   count?: number

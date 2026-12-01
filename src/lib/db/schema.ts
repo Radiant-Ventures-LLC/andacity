@@ -34,14 +34,12 @@ const dbEnum = ((...args: unknown[]) => {
 const createdAtColumn = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 const updatedAtColumn = () => timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
 
-export const carLocationTypeEnum = dbEnum('car_location_type', ['airport', 'city'])
-export const carTransmissionEnum = dbEnum('car_transmission', ['automatic', 'manual'])
 export const flightItineraryTypeEnum = dbEnum('flight_itinerary_type', ['one-way', 'round-trip'])
 export const flightCabinClassEnum = dbEnum('flight_cabin_class', ['economy', 'premium-economy', 'business', 'first'])
 export const flightTimeWindowEnum = dbEnum('flight_time_window', ['morning', 'afternoon', 'evening', 'overnight'])
 export const tripStatusEnum = dbEnum('trip_status', ['draft', 'planning', 'ready', 'archived'])
 export const tripDateSourceEnum = dbEnum('trip_date_source', ['auto', 'manual'])
-export const tripItemTypeEnum = dbEnum('trip_item_type', ['hotel', 'flight', 'car'])
+export const tripItemTypeEnum = dbEnum('trip_item_type', ['flight'])
 export const checkoutSessionStatusEnum = dbEnum('checkout_session_status', [
   'draft',
   'blocked',
@@ -57,8 +55,6 @@ export const checkoutRevalidationStatusEnum = dbEnum(
 export const travelerTypeEnum = dbEnum('traveler_type', ['adult', 'child', 'infant'])
 export const travelerRoleEnum = dbEnum('traveler_role', [
   'passenger',
-  'guest',
-  'driver',
   'primary_contact',
 ])
 export const travelerDocumentTypeEnum = dbEnum('traveler_document_type', [
@@ -240,329 +236,6 @@ export const airports = dbTable(
     seedKeyUq: uniqueIndex('airports_seed_key_uq').on(table.seedKey),
     iataUq: uniqueIndex('airports_iata_uq').on(table.iataCode),
     cityIdx: index('airports_city_idx').on(table.cityId),
-  }),
-)
-
-export const hotelBrands = dbTable(
-  'hotel_brands',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    slug: varchar('slug', { length: 120 }).notNull(),
-    name: varchar('name', { length: 120 }).notNull(),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    slugUq: uniqueIndex('hotel_brands_slug_uq').on(table.slug),
-    nameUq: uniqueIndex('hotel_brands_name_uq').on(table.name),
-  }),
-)
-
-export const hotels = dbTable(
-  'hotels',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    seedKey: varchar('seed_key', { length: 96 }),
-    slug: varchar('slug', { length: 160 }).notNull(),
-    cityId: bigint('city_id', { mode: 'number' })
-      .notNull()
-      .references(() => cities.id, { onDelete: 'restrict' }),
-    brandId: bigint('brand_id', { mode: 'number' }).references(() => hotelBrands.id, {
-      onDelete: 'set null',
-    }),
-    name: varchar('name', { length: 180 }).notNull(),
-    neighborhood: varchar('neighborhood', { length: 120 }).notNull(),
-    propertyType: varchar('property_type', { length: 32 }).notNull(),
-    addressLine: text('address_line').notNull(),
-    latitude: numeric('latitude', { precision: 9, scale: 6 }),
-    longitude: numeric('longitude', { precision: 9, scale: 6 }),
-    stars: smallint('stars').notNull(),
-    rating: numeric('rating', { precision: 3, scale: 1 }).notNull(),
-    reviewCount: integer('review_count').notNull().default(0),
-    summary: text('summary').notNull(),
-    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
-    fromNightlyCents: integer('from_nightly_cents').notNull(),
-    freeCancellation: boolean('free_cancellation').notNull().default(false),
-    payLater: boolean('pay_later').notNull().default(false),
-    noResortFees: boolean('no_resort_fees').notNull().default(false),
-    checkInTime: varchar('check_in_time', { length: 16 }),
-    checkOutTime: varchar('check_out_time', { length: 16 }),
-    cancellationBlurb: text('cancellation_blurb'),
-    paymentBlurb: text('payment_blurb'),
-    feesBlurb: text('fees_blurb'),
-    featuredRank: integer('featured_rank'),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    seedKeyUq: uniqueIndex('hotels_seed_key_uq').on(table.seedKey),
-    slugUq: uniqueIndex('hotels_slug_uq').on(table.slug),
-    cityIdx: index('hotels_city_idx').on(table.cityId),
-    cityPriceIdx: index('hotels_city_price_idx').on(table.cityId, table.fromNightlyCents),
-    cityRatingIdx: index('hotels_city_rating_idx').on(table.cityId, table.rating),
-    starsIdx: index('hotels_stars_idx').on(table.stars),
-    propertyTypeIdx: index('hotels_property_type_idx').on(table.propertyType),
-    starsCheck: check('hotels_stars_ck', sql`${table.stars} >= 1 and ${table.stars} <= 5`),
-  }),
-)
-
-export const hotelImages = dbTable(
-  'hotel_images',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    hotelId: bigint('hotel_id', { mode: 'number' })
-      .notNull()
-      .references(() => hotels.id, { onDelete: 'cascade' }),
-    url: text('url').notNull(),
-    altText: text('alt_text'),
-    sortOrder: integer('sort_order').notNull().default(0),
-    createdAt: createdAtColumn(),  },
-  (table) => ({
-    hotelIdx: index('hotel_images_hotel_idx').on(table.hotelId),
-    hotelSortUq: uniqueIndex('hotel_images_hotel_sort_uq').on(table.hotelId, table.sortOrder),
-  }),
-)
-
-export const hotelAmenities = dbTable(
-  'hotel_amenities',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    slug: varchar('slug', { length: 120 }).notNull(),
-    label: varchar('label', { length: 140 }).notNull(),
-    createdAt: createdAtColumn(),  },
-  (table) => ({
-    slugUq: uniqueIndex('hotel_amenities_slug_uq').on(table.slug),
-    labelUq: uniqueIndex('hotel_amenities_label_uq').on(table.label),
-  }),
-)
-
-export const hotelAmenityLinks = dbTable(
-  'hotel_amenity_links',
-  {
-    hotelId: bigint('hotel_id', { mode: 'number' })
-      .notNull()
-      .references(() => hotels.id, { onDelete: 'cascade' }),
-    amenityId: bigint('amenity_id', { mode: 'number' })
-      .notNull()
-      .references(() => hotelAmenities.id, { onDelete: 'cascade' }),
-    createdAt: createdAtColumn(),  },
-  (table) => ({
-    pk: primaryKey({ columns: [table.hotelId, table.amenityId], name: 'hotel_amenity_links_pk' }),
-    amenityIdx: index('hotel_amenity_links_amenity_idx').on(table.amenityId),
-  }),
-)
-
-export const hotelOffers = dbTable(
-  'hotel_offers',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    hotelId: bigint('hotel_id', { mode: 'number' })
-      .notNull()
-      .references(() => hotels.id, { onDelete: 'cascade' }),
-    externalOfferId: varchar('external_offer_id', { length: 80 }).notNull(),
-    name: varchar('name', { length: 140 }).notNull(),
-    sleeps: smallint('sleeps').notNull(),
-    beds: varchar('beds', { length: 80 }).notNull(),
-    sizeSqft: integer('size_sqft').notNull(),
-    priceNightlyCents: integer('price_nightly_cents').notNull(),
-    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
-    refundable: boolean('refundable').notNull().default(false),
-    payLater: boolean('pay_later').notNull().default(false),
-    badges: text('badges').array().notNull().default(sql`'{}'::text[]`),
-    features: text('features').array().notNull().default(sql`'{}'::text[]`),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    hotelIdx: index('hotel_offers_hotel_idx').on(table.hotelId),
-    hotelPriceIdx: index('hotel_offers_hotel_price_idx').on(table.hotelId, table.priceNightlyCents),
-    hotelExternalUq: uniqueIndex('hotel_offers_hotel_external_uq').on(table.hotelId, table.externalOfferId),
-  }),
-)
-
-export const hotelAvailabilitySnapshots = dbTable(
-  'hotel_availability_snapshots',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    hotelId: bigint('hotel_id', { mode: 'number' })
-      .notNull()
-      .references(() => hotels.id, { onDelete: 'cascade' }),
-    snapshotSource: varchar('snapshot_source', { length: 32 }).notNull().default('seed'),
-    checkInStart: date('check_in_start').notNull(),
-    checkInEnd: date('check_in_end').notNull(),
-    minNights: smallint('min_nights').notNull(),
-    maxNights: smallint('max_nights').notNull(),
-    blockedWeekdays: smallint('blocked_weekdays').array().notNull().default(sql`'{}'::smallint[]`),
-    snapshotAt: timestamp('snapshot_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => ({
-    hotelIdx: index('hotel_availability_hotel_idx').on(table.hotelId),
-    dateWindowIdx: index('hotel_availability_window_idx').on(table.checkInStart, table.checkInEnd),
-    hotelSourceUq: uniqueIndex('hotel_availability_hotel_source_uq').on(table.hotelId, table.snapshotSource),
-    nightSpanCheck: check('hotel_availability_nights_ck', sql`${table.minNights} <= ${table.maxNights}`),
-  }),
-)
-
-export const carProviders = dbTable(
-  'car_providers',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    slug: varchar('slug', { length: 120 }).notNull(),
-    name: varchar('name', { length: 140 }).notNull(),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    slugUq: uniqueIndex('car_providers_slug_uq').on(table.slug),
-    nameUq: uniqueIndex('car_providers_name_uq').on(table.name),
-  }),
-)
-
-export const carVehicleClasses = dbTable(
-  'car_vehicle_classes',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    key: varchar('key', { length: 60 }).notNull(),
-    category: varchar('category', { length: 80 }).notNull(),
-    seats: smallint('seats').notNull(),
-    doors: smallint('doors').notNull(),
-    bagsLabel: varchar('bags_label', { length: 80 }).notNull(),
-    baseDailyCents: integer('base_daily_cents'),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    keyUq: uniqueIndex('car_vehicle_classes_key_uq').on(table.key),
-    categoryUq: uniqueIndex('car_vehicle_classes_category_uq').on(table.category),
-  }),
-)
-
-export const carLocations = dbTable(
-  'car_locations',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    seedKey: varchar('seed_key', { length: 120 }),
-    cityId: bigint('city_id', { mode: 'number' })
-      .notNull()
-      .references(() => cities.id, { onDelete: 'cascade' }),
-    airportId: bigint('airport_id', { mode: 'number' }).references(() => airports.id, {
-      onDelete: 'set null',
-    }),
-    locationType: carLocationTypeEnum('location_type').notNull(),
-    name: varchar('name', { length: 160 }).notNull(),
-    addressLine: text('address_line').notNull(),
-    latitude: numeric('latitude', { precision: 9, scale: 6 }),
-    longitude: numeric('longitude', { precision: 9, scale: 6 }),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    seedKeyUq: uniqueIndex('car_locations_seed_key_uq').on(table.seedKey),
-    cityIdx: index('car_locations_city_idx').on(table.cityId),
-    airportIdx: index('car_locations_airport_idx').on(table.airportId),
-    typeIdx: index('car_locations_type_idx').on(table.locationType),
-    cityNameTypeUq: uniqueIndex('car_locations_city_name_type_uq').on(table.cityId, table.name, table.locationType),
-  }),
-)
-
-export const carInventory = dbTable(
-  'car_inventory',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    seedKey: varchar('seed_key', { length: 96 }),
-    slug: varchar('slug', { length: 180 }).notNull(),
-    providerId: bigint('provider_id', { mode: 'number' })
-      .notNull()
-      .references(() => carProviders.id, { onDelete: 'restrict' }),
-    cityId: bigint('city_id', { mode: 'number' })
-      .notNull()
-      .references(() => cities.id, { onDelete: 'cascade' }),
-    locationId: bigint('location_id', { mode: 'number' })
-      .notNull()
-      .references(() => carLocations.id, { onDelete: 'cascade' }),
-    rating: numeric('rating', { precision: 3, scale: 1 }).notNull(),
-    reviewCount: integer('review_count').notNull().default(0),
-    summary: text('summary').notNull(),
-    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
-    fromDailyCents: integer('from_daily_cents').notNull(),
-    freeCancellation: boolean('free_cancellation').notNull().default(false),
-    payAtCounter: boolean('pay_at_counter').notNull().default(false),
-    securityDepositRequired: boolean('security_deposit_required').notNull().default(false),
-    minDriverAge: smallint('min_driver_age').notNull(),
-    fuelPolicy: varchar('fuel_policy', { length: 64 }).notNull(),
-    cancellationBlurb: text('cancellation_blurb'),
-    paymentBlurb: text('payment_blurb'),
-    feesBlurb: text('fees_blurb'),
-    depositBlurb: text('deposit_blurb'),
-    inclusions: text('inclusions').array().notNull().default(sql`'{}'::text[]`),
-    availabilityStart: date('availability_start').notNull(),
-    availabilityEnd: date('availability_end').notNull(),
-    minDays: smallint('min_days').notNull(),
-    maxDays: smallint('max_days').notNull(),
-    blockedWeekdays: smallint('blocked_weekdays').array().notNull().default(sql`'{}'::smallint[]`),
-    score: numeric('score', { precision: 8, scale: 4 }),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    seedKeyUq: uniqueIndex('car_inventory_seed_key_uq').on(table.seedKey),
-    slugUq: uniqueIndex('car_inventory_slug_uq').on(table.slug),
-    cityIdx: index('car_inventory_city_idx').on(table.cityId),
-    providerIdx: index('car_inventory_provider_idx').on(table.providerId),
-    locationIdx: index('car_inventory_location_idx').on(table.locationId),
-    cityPriceIdx: index('car_inventory_city_price_idx').on(table.cityId, table.fromDailyCents),
-    cityRatingIdx: index('car_inventory_city_rating_idx').on(table.cityId, table.rating),
-    daysCheck: check('car_inventory_days_ck', sql`${table.minDays} <= ${table.maxDays}`),
-  }),
-)
-
-export const carInventoryImages = dbTable(
-  'car_inventory_images',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    inventoryId: bigint('inventory_id', { mode: 'number' })
-      .notNull()
-      .references(() => carInventory.id, { onDelete: 'cascade' }),
-    url: text('url').notNull(),
-    sortOrder: integer('sort_order').notNull().default(0),
-    createdAt: createdAtColumn(),  },
-  (table) => ({
-    inventoryIdx: index('car_inventory_images_inventory_idx').on(table.inventoryId),
-    inventorySortUq: uniqueIndex('car_inventory_images_inventory_sort_uq').on(table.inventoryId, table.sortOrder),
-  }),
-)
-
-export const carOffers = dbTable(
-  'car_offers',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    inventoryId: bigint('inventory_id', { mode: 'number' })
-      .notNull()
-      .references(() => carInventory.id, { onDelete: 'cascade' }),
-    offerCode: varchar('offer_code', { length: 80 }).notNull(),
-    name: varchar('name', { length: 140 }).notNull(),
-    vehicleClassId: bigint('vehicle_class_id', { mode: 'number' })
-      .notNull()
-      .references(() => carVehicleClasses.id, { onDelete: 'restrict' }),
-    transmission: carTransmissionEnum('transmission').notNull(),
-    seats: smallint('seats').notNull(),
-    doors: smallint('doors').notNull(),
-    bagsLabel: varchar('bags_label', { length: 80 }).notNull(),
-    airConditioning: boolean('air_conditioning').notNull().default(true),
-    priceDailyCents: integer('price_daily_cents').notNull(),
-    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
-    freeCancellation: boolean('free_cancellation').notNull().default(false),
-    payAtCounter: boolean('pay_at_counter').notNull().default(false),
-    badges: text('badges').array().notNull().default(sql`'{}'::text[]`),
-    features: text('features').array().notNull().default(sql`'{}'::text[]`),
-    createdAt: createdAtColumn(),
-    updatedAt: updatedAtColumn(),
-  },
-  (table) => ({
-    inventoryIdx: index('car_offers_inventory_idx').on(table.inventoryId),
-    vehicleClassIdx: index('car_offers_vehicle_class_idx').on(table.vehicleClassId),
-    inventoryPriceIdx: index('car_offers_inventory_price_idx').on(table.inventoryId, table.priceDailyCents),
-    inventoryOfferUq: uniqueIndex('car_offers_inventory_offer_uq').on(table.inventoryId, table.offerCode),
   }),
 )
 
@@ -770,16 +443,10 @@ export const tripItems = dbTable(
     inventoryId: text('inventory_id').notNull(),
     bookingSessionId: text('booking_session_id'),
     position: integer('position').notNull().default(0),
-    hotelId: bigint('hotel_id', { mode: 'number' }).references(() => hotels.id, {
-      onDelete: 'restrict',
-    }),
     flightItineraryId: bigint('flight_itinerary_id', { mode: 'number' }).references(
       () => flightItineraries.id,
       { onDelete: 'restrict' },
     ),
-    carInventoryId: bigint('car_inventory_id', { mode: 'number' }).references(() => carInventory.id, {
-      onDelete: 'restrict',
-    }),
     startCityId: bigint('start_city_id', { mode: 'number' }).references(() => cities.id, {
       onDelete: 'set null',
     }),
@@ -804,9 +471,7 @@ export const tripItems = dbTable(
     tripTypeIdx: index('trip_items_trip_type_idx').on(table.tripId, table.itemType),
     bookingSessionIdx: index('trip_items_booking_session_idx').on(table.bookingSessionId),
     inventoryIdx: index('trip_items_inventory_idx').on(table.inventoryId),
-    hotelIdx: index('trip_items_hotel_idx').on(table.hotelId),
     flightIdx: index('trip_items_flight_idx').on(table.flightItineraryId),
-    carIdx: index('trip_items_car_idx').on(table.carInventoryId),
     startCityIdx: index('trip_items_start_city_idx').on(table.startCityId),
     endCityIdx: index('trip_items_end_city_idx').on(table.endCityId),
     tripPositionUq: uniqueIndex('trip_items_trip_position_uq').on(table.tripId, table.position),
@@ -817,35 +482,7 @@ export const tripItems = dbTable(
     ),
     inventoryIdCheck: check(
       'trip_items_inventory_id_ck',
-      sql`(
-          ${table.itemType} = 'hotel'
-          and ${table.inventoryId} like 'hotel:%'
-        ) or (
-          ${table.itemType} = 'flight'
-          and ${table.inventoryId} like 'flight:%'
-        ) or (
-          ${table.itemType} = 'car'
-          and ${table.inventoryId} like 'car:%'
-        )`,
-    ),
-    inventoryRefCheck: check(
-      'trip_items_inventory_ref_ck',
-      // Each vertical may reference only its own seeded inventory table, and
-      // that reference is optional: supplier-sourced items (e.g. Duffel) have
-      // no seeded row (migration 0017).
-      sql`(
-          ${table.itemType} = 'hotel'
-          and ${table.flightItineraryId} is null
-          and ${table.carInventoryId} is null
-        ) or (
-          ${table.itemType} = 'flight'
-          and ${table.hotelId} is null
-          and ${table.carInventoryId} is null
-        ) or (
-          ${table.itemType} = 'car'
-          and ${table.hotelId} is null
-          and ${table.flightItineraryId} is null
-        )`,
+      sql`${table.itemType} = 'flight' and ${table.inventoryId} like 'flight:%'`,
     ),
   }),
 )
@@ -860,11 +497,6 @@ export const tripItemInventorySnapshots = dbTable(
     itemType: tripItemTypeEnum('item_type').notNull(),
     inventoryId: text('inventory_id').notNull(),
     providerInventoryId: bigint('provider_inventory_id', { mode: 'number' }),
-    hotelAvailabilitySnapshotId: bigint('hotel_availability_snapshot_id', {
-      mode: 'number',
-    }).references(() => hotelAvailabilitySnapshots.id, {
-      onDelete: 'set null',
-    }),
     bookableEntity: jsonb('bookable_entity')
       .$type<Record<string, unknown>>()
       .notNull()
@@ -882,21 +514,9 @@ export const tripItemInventorySnapshots = dbTable(
     providerInventoryIdx: index('trip_item_inventory_snapshots_provider_inventory_idx').on(
       table.providerInventoryId,
     ),
-    hotelSnapshotIdx: index('trip_item_inventory_snapshots_hotel_snapshot_idx').on(
-      table.hotelAvailabilitySnapshotId,
-    ),
     inventoryIdCheck: check(
       'trip_item_inventory_snapshots_inventory_id_ck',
-      sql`(
-          ${table.itemType} = 'hotel'
-          and ${table.inventoryId} like 'hotel:%'
-        ) or (
-          ${table.itemType} = 'flight'
-          and ${table.inventoryId} like 'flight:%'
-        ) or (
-          ${table.itemType} = 'car'
-          and ${table.inventoryId} like 'car:%'
-        )`,
+      sql`${table.itemType} = 'flight' and ${table.inventoryId} like 'flight:%'`,
     ),
   }),
 )
@@ -957,7 +577,6 @@ export const checkoutTravelerProfiles = dbTable(
     issuingCountry: varchar('issuing_country', { length: 2 }),
     knownTravelerNumber: text('known_traveler_number'),
     redressNumber: text('redress_number'),
-    driverAge: integer('driver_age'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },
@@ -998,7 +617,6 @@ export const savedTravelerProfiles = dbTable(
     issuingCountry: varchar('issuing_country', { length: 2 }),
     knownTravelerNumber: text('known_traveler_number'),
     redressNumber: text('redress_number'),
-    driverAge: integer('driver_age'),
     label: text('label'),
     isDefault: boolean('is_default').notNull().default(false),
     createdAt: createdAtColumn(),
@@ -1483,9 +1101,6 @@ export const citiesRelations = relations(cities, ({ one, many }) => ({
     references: [regions.id],
   }),
   airports: many(airports),
-  hotels: many(hotels),
-  carLocations: many(carLocations),
-  carInventory: many(carInventory),
   originFlightRoutes: many(flightRoutes, { relationName: 'origin_city_routes' }),
   destinationFlightRoutes: many(flightRoutes, { relationName: 'destination_city_routes' }),
   tripItemsAsStartCity: many(tripItems, { relationName: 'trip_item_start_city' }),
@@ -1497,121 +1112,8 @@ export const airportsRelations = relations(airports, ({ one, many }) => ({
     fields: [airports.cityId],
     references: [cities.id],
   }),
-  carLocations: many(carLocations),
   originFlightRoutes: many(flightRoutes, { relationName: 'origin_airport_routes' }),
   destinationFlightRoutes: many(flightRoutes, { relationName: 'destination_airport_routes' }),
-}))
-
-export const hotelBrandsRelations = relations(hotelBrands, ({ many }) => ({
-  hotels: many(hotels),
-}))
-
-export const hotelsRelations = relations(hotels, ({ one, many }) => ({
-  city: one(cities, {
-    fields: [hotels.cityId],
-    references: [cities.id],
-  }),
-  brand: one(hotelBrands, {
-    fields: [hotels.brandId],
-    references: [hotelBrands.id],
-  }),
-  images: many(hotelImages),
-  amenityLinks: many(hotelAmenityLinks),
-  offers: many(hotelOffers),
-  availabilitySnapshots: many(hotelAvailabilitySnapshots),
-  tripItems: many(tripItems),
-}))
-
-export const hotelImagesRelations = relations(hotelImages, ({ one }) => ({
-  hotel: one(hotels, {
-    fields: [hotelImages.hotelId],
-    references: [hotels.id],
-  }),
-}))
-
-export const hotelAmenitiesRelations = relations(hotelAmenities, ({ many }) => ({
-  hotelLinks: many(hotelAmenityLinks),
-}))
-
-export const hotelAmenityLinksRelations = relations(hotelAmenityLinks, ({ one }) => ({
-  hotel: one(hotels, {
-    fields: [hotelAmenityLinks.hotelId],
-    references: [hotels.id],
-  }),
-  amenity: one(hotelAmenities, {
-    fields: [hotelAmenityLinks.amenityId],
-    references: [hotelAmenities.id],
-  }),
-}))
-
-export const hotelOffersRelations = relations(hotelOffers, ({ one }) => ({
-  hotel: one(hotels, {
-    fields: [hotelOffers.hotelId],
-    references: [hotels.id],
-  }),
-}))
-
-export const hotelAvailabilitySnapshotsRelations = relations(hotelAvailabilitySnapshots, ({ one }) => ({
-  hotel: one(hotels, {
-    fields: [hotelAvailabilitySnapshots.hotelId],
-    references: [hotels.id],
-  }),
-}))
-
-export const carProvidersRelations = relations(carProviders, ({ many }) => ({
-  inventory: many(carInventory),
-}))
-
-export const carVehicleClassesRelations = relations(carVehicleClasses, ({ many }) => ({
-  offers: many(carOffers),
-}))
-
-export const carLocationsRelations = relations(carLocations, ({ one, many }) => ({
-  city: one(cities, {
-    fields: [carLocations.cityId],
-    references: [cities.id],
-  }),
-  airport: one(airports, {
-    fields: [carLocations.airportId],
-    references: [airports.id],
-  }),
-  inventory: many(carInventory),
-}))
-
-export const carInventoryRelations = relations(carInventory, ({ one, many }) => ({
-  provider: one(carProviders, {
-    fields: [carInventory.providerId],
-    references: [carProviders.id],
-  }),
-  city: one(cities, {
-    fields: [carInventory.cityId],
-    references: [cities.id],
-  }),
-  location: one(carLocations, {
-    fields: [carInventory.locationId],
-    references: [carLocations.id],
-  }),
-  images: many(carInventoryImages),
-  offers: many(carOffers),
-  tripItems: many(tripItems),
-}))
-
-export const carInventoryImagesRelations = relations(carInventoryImages, ({ one }) => ({
-  inventory: one(carInventory, {
-    fields: [carInventoryImages.inventoryId],
-    references: [carInventory.id],
-  }),
-}))
-
-export const carOffersRelations = relations(carOffers, ({ one }) => ({
-  inventory: one(carInventory, {
-    fields: [carOffers.inventoryId],
-    references: [carInventory.id],
-  }),
-  vehicleClass: one(carVehicleClasses, {
-    fields: [carOffers.vehicleClassId],
-    references: [carVehicleClasses.id],
-  }),
 }))
 
 export const airlinesRelations = relations(airlines, ({ many }) => ({
@@ -1705,17 +1207,9 @@ export const tripItemsRelations = relations(tripItems, ({ one }) => ({
     fields: [tripItems.tripId],
     references: [trips.id],
   }),
-  hotel: one(hotels, {
-    fields: [tripItems.hotelId],
-    references: [hotels.id],
-  }),
   flightItinerary: one(flightItineraries, {
     fields: [tripItems.flightItineraryId],
     references: [flightItineraries.id],
-  }),
-  carInventory: one(carInventory, {
-    fields: [tripItems.carInventoryId],
-    references: [carInventory.id],
   }),
   startCity: one(cities, {
     fields: [tripItems.startCityId],
@@ -1739,10 +1233,6 @@ export const tripItemInventorySnapshotsRelations = relations(
     tripItem: one(tripItems, {
       fields: [tripItemInventorySnapshots.tripItemId],
       references: [tripItems.id],
-    }),
-    hotelAvailabilitySnapshot: one(hotelAvailabilitySnapshots, {
-      fields: [tripItemInventorySnapshots.hotelAvailabilitySnapshotId],
-      references: [hotelAvailabilitySnapshots.id],
     }),
   }),
 )

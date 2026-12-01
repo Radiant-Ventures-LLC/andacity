@@ -7,18 +7,14 @@ import {
   formatPriceQualifier,
   formatUnitCountLabel,
 } from "~/lib/pricing/price-display";
-import { computeDays } from "~/lib/search/car-rentals/dates";
-import { computeNights } from "~/lib/search/hotels/dates";
 import type {
   BookableEntity,
-  CarBookableEntity,
   FlightBookableEntity,
-  HotelBookableEntity,
 } from "~/types/bookable-entity";
 import type { TripCheckoutReadiness } from "~/types/checkout";
 import type { TripDetails, TripItem, TripItemType } from "~/types/trips/trip";
 
-export const TRIP_PAGE_GROUP_ORDER = ["flight", "hotel", "car"] as const;
+export const TRIP_PAGE_GROUP_ORDER = ["flight"] as const;
 
 export type TripPageActionSlot = {
   id: "remove_item" | "revalidate_trip" | "add_more_items";
@@ -67,43 +63,13 @@ export type TripPageFlightItemModel = TripPageItemBase & {
   itineraryLabel: string | null;
 };
 
-export type TripPageHotelItemModel = TripPageItemBase & {
-  itemType: "hotel";
-  locationLabel: string;
-  stayLabel: string;
-  roomSummary: string | null;
+export type TripPageItemGroupModel = {
+  itemType: "flight";
+  title: string;
+  description: string;
+  count: number;
+  items: TripPageFlightItemModel[];
 };
-
-export type TripPageCarItemModel = TripPageItemBase & {
-  itemType: "car";
-  locationLabel: string;
-  rentalLabel: string;
-  vehicleSummary: string | null;
-  providerSummary: string | null;
-};
-
-export type TripPageItemGroupModel =
-  | {
-      itemType: "flight";
-      title: string;
-      description: string;
-      count: number;
-      items: TripPageFlightItemModel[];
-    }
-  | {
-      itemType: "hotel";
-      title: string;
-      description: string;
-      count: number;
-      items: TripPageHotelItemModel[];
-    }
-  | {
-      itemType: "car";
-      title: string;
-      description: string;
-      count: number;
-      items: TripPageCarItemModel[];
-    };
 
 export type TripPageModel = {
   tripId: number;
@@ -135,8 +101,6 @@ export const mapTripDetailsToTripPageModel = (trip: TripDetails): TripPageModel 
   const checkoutReadiness = getTripCheckoutReadiness(trip);
   const itemCounts: Record<TripItemType, number> = {
     flight: 0,
-    hotel: 0,
-    car: 0,
   };
 
   for (const item of trip.items) {
@@ -148,34 +112,12 @@ export const mapTripDetailsToTripPageModel = (trip: TripDetails): TripPageModel 
     const items = trip.items.filter((item) => item.itemType === itemType);
     if (!items.length) continue;
 
-    if (itemType === "flight") {
-      groups.push({
-        itemType,
-        title: "Flights",
-        description: "Persisted air legs saved into this trip.",
-        count: items.length,
-        items: items.map((item) => toFlightItemModel(item)),
-      });
-      continue;
-    }
-
-    if (itemType === "hotel") {
-      groups.push({
-        itemType,
-        title: "Hotels",
-        description: "Saved stays rendered from canonical trip snapshots.",
-        count: items.length,
-        items: items.map((item) => toHotelItemModel(item)),
-      });
-      continue;
-    }
-
     groups.push({
       itemType,
-      title: "Cars",
-      description: "Saved ground transport inventory grouped for the trip.",
+      title: "Flights",
+      description: "Persisted air legs saved into this trip.",
       count: items.length,
-      items: items.map((item) => toCarItemModel(item)),
+      items: items.map((item) => toFlightItemModel(item)),
     });
   }
 
@@ -189,9 +131,7 @@ export const mapTripDetailsToTripPageModel = (trip: TripDetails): TripPageModel 
       totalItemCount: trip.items.length,
       itemCounts,
       savedTotalLabel: formatSavedTotal(trip),
-      savedTotalContext: trip.pricing.hasPartialPricing
-        ? "Some hotel or car totals still use partial stay or rental pricing."
-        : "Persisted add-time prices from the trip snapshot.",
+      savedTotalContext: "Persisted add-time prices from the trip snapshot.",
       updatedLabel: formatDateTime(trip.updatedAt),
       dateRangeLabel: formatTripDateRange(trip.startDate, trip.endDate),
       citiesLabel: trip.citiesInvolved.length
@@ -247,88 +187,6 @@ const toFlightItemModel = (item: TripItem): TripPageFlightItemModel => {
   };
 };
 
-const toHotelItemModel = (item: TripItem): TripPageHotelItemModel => {
-  const entity = asHotelEntity(item.bookableEntity);
-  const propertySummary = entity?.payload.propertySummary || null;
-  const roomSummary = entity?.payload.roomSummary || null;
-  const nights = computeNights(item.startDate, item.endDate);
-
-  return {
-    ...toItemBase(item),
-    itemType: "hotel",
-    locationLabel:
-      [
-        propertySummary?.neighborhood,
-        propertySummary?.cityName || item.startCityName || item.endCityName,
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" · ") ||
-      item.subtitle ||
-      item.title,
-    stayLabel:
-      formatTripDateRange(item.startDate, item.endDate) ||
-      "Stay dates not available",
-    roomSummary:
-      [
-        roomSummary?.roomName,
-        roomSummary?.beds,
-        roomSummary?.sleeps ? `Sleeps ${roomSummary.sleeps}` : null,
-        nights != null ? `${nights} ${nights === 1 ? "night" : "nights"}` : null,
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" · ") || null,
-  };
-};
-
-const toCarItemModel = (item: TripItem): TripPageCarItemModel => {
-  const entity = asCarEntity(item.bookableEntity);
-  const providerMetadata = entity?.payload.providerMetadata || null;
-  const days = computeDays(item.startDate, item.endDate);
-  const pickupLabel =
-    providerMetadata?.pickupLocationName ||
-    entity?.payload.pickupLocationName ||
-    item.liveCarLocationName;
-  const dropoffLabel =
-    providerMetadata?.dropoffLocationName ||
-    entity?.payload.dropoffLocationName ||
-    item.liveCarLocationName;
-
-  return {
-    ...toItemBase(item),
-    itemType: "car",
-    locationLabel:
-      [pickupLabel, dropoffLabel && dropoffLabel !== pickupLabel ? dropoffLabel : null]
-        .filter((value): value is string => Boolean(value))
-        .join(" -> ") ||
-      item.liveCarLocationName ||
-      item.startCityName ||
-      item.endCityName ||
-      "Pickup and dropoff pending",
-    rentalLabel:
-      [
-        formatTripDateRange(item.startDate, item.endDate),
-        days != null ? `${days} ${days === 1 ? "day" : "days"}` : null,
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" · ") || "Rental dates not available",
-    vehicleSummary:
-      [
-        entity?.bookingContext.vehicleClass,
-        entity?.payload.transmissionType,
-        entity?.payload.seatingCapacity
-          ? `${entity.payload.seatingCapacity} seats`
-          : null,
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" · ") || item.subtitle,
-    providerSummary:
-      providerMetadata?.rentalCompany ||
-      providerMetadata?.providerName ||
-      entity?.provider ||
-      null,
-  };
-};
-
 const toItemBase = (item: TripItem): TripPageItemBase => {
   const priceDisplay = buildPriceDisplayFromMetadata(
     item.metadata,
@@ -380,14 +238,6 @@ const readBookableEntityHref = (item: TripItem) => {
 
 const asFlightEntity = (value: BookableEntity | null | undefined) => {
   return value?.vertical === "flight" ? (value as FlightBookableEntity) : null;
-};
-
-const asHotelEntity = (value: BookableEntity | null | undefined) => {
-  return value?.vertical === "hotel" ? (value as HotelBookableEntity) : null;
-};
-
-const asCarEntity = (value: BookableEntity | null | undefined) => {
-  return value?.vertical === "car" ? (value as CarBookableEntity) : null;
 };
 
 const buildTripReference = (tripId: number) => {

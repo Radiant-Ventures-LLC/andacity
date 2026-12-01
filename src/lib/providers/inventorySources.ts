@@ -3,17 +3,15 @@ import { getConfiguredFlightInventorySource } from './flight/duffel/duffelFlight
 
 // ---------------------------------------------------------------------------
 // Which inventory source serves each vertical, and whether seeded (synthetic)
-// inventory may be served at all. See docs/adr/0002-retire-synthetic-inventory.md.
+// inventory may be served at all. See docs/adr/0002-retire-synthetic-inventory.md
+// and docs/adr/0003-flights-only-mvp.md.
 // ---------------------------------------------------------------------------
 
-export type InventoryVertical = 'flight' | 'hotel' | 'car'
+export type InventoryVertical = 'flight'
 export type InventorySource = 'seed' | 'duffel'
 
 export const getInventorySources = (): Record<InventoryVertical, InventorySource> => ({
   flight: getConfiguredFlightInventorySource(),
-  // Hotels and cars move to Duffel when their adapters land (roadmap Phase 1).
-  hotel: 'seed',
-  car: 'seed',
 })
 
 const isTruthy = (value: unknown) =>
@@ -22,8 +20,8 @@ const isTruthy = (value: unknown) =>
 /**
  * Seeded inventory is fake: it must never reach real users. In a production
  * build it's refused unless the deployment opts in with
- * `ANDACITY_ALLOW_SEED_INVENTORY=true` (the private dev demo does, while hotels
- * and cars are still seeded). Returns the verticals that would be blocked.
+ * `ANDACITY_ALLOW_SEED_INVENTORY=true` (a private demo). Returns the verticals
+ * that would be blocked.
  */
 export const findBlockedSeedVerticals = (input: {
   nodeEnv: string | undefined

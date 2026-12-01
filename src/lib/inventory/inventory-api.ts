@@ -1,4 +1,4 @@
-export type InventoryRevalidationItemType = 'hotel' | 'car' | 'flight'
+export type InventoryRevalidationItemType = 'flight'
 
 export type InventoryRevalidationResult = {
   itemType: InventoryRevalidationItemType

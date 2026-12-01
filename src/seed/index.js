@@ -15,20 +15,6 @@ export {
 } from "./generators/generate-cities.js";
 
 export {
-  generateHotelsForCity,
-  generateHotelsInventory,
-  getHotelBySlug as getGeneratedHotelBySlug,
-  hotelPairingCountByCity,
-  hotelPropertyTypes,
-} from "./generators/generate-hotels.js";
-
-export {
-  generateCarRentalsForCity,
-  generateCarRentalsInventory,
-  getCarRentalBySlug as getGeneratedCarRentalBySlug,
-} from "./generators/generate-cars.js";
-
-export {
   generateFlightsForRoute,
   getFlightPairingsForCity,
   getFlightPairingCountByCity,

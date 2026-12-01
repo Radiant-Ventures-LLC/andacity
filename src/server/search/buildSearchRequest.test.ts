@@ -27,43 +27,47 @@ test("builds a normalized flight request from route-like input", () => {
   );
 });
 
-test("builds a normalized hotel request from form-like input", () => {
+test("builds a normalized flight request from form-like input", () => {
   assert.deepEqual(
     buildSearchRequest({
-      vertical: "hotels",
-      citySlug: "Las-Vegas-NV-US",
-      checkIn: "2026-05-10",
-      checkOut: "2026-05-15",
+      vertical: "flights",
+      from: "orl",
+      to: "LAX",
+      departureDate: "2026-05-10",
+      return: "2026-05-15",
     }),
     {
       ok: true,
       data: {
-        type: "hotel",
-        city: "las-vegas-nv-us",
-        checkIn: "2026-05-10",
-        checkOut: "2026-05-15",
+        type: "flight",
+        origin: "ORL",
+        destination: "LAX",
+        departDate: "2026-05-10",
+        returnDate: "2026-05-15",
       },
     },
   );
 });
 
-test("builds a normalized car request from API-like input", () => {
+test("builds a normalized flight request from API-like input", () => {
   assert.deepEqual(
     buildSearchRequest(
       new URLSearchParams({
-        type: "car",
-        airport: "lax",
-        pickupDate: "2026-05-10",
-        dropoffDate: "2026-05-15",
+        type: "flight",
+        origin: "orl",
+        destination: "lax",
+        departDate: "2026-05-10",
+        returnDate: "2026-05-15",
       }),
     ),
     {
       ok: true,
       data: {
-        type: "car",
-        airport: "LAX",
-        pickupDate: "2026-05-10",
-        dropoffDate: "2026-05-15",
+        type: "flight",
+        origin: "ORL",
+        destination: "LAX",
+        departDate: "2026-05-10",
+        returnDate: "2026-05-15",
       },
     },
   );
@@ -92,17 +96,18 @@ test("returns a missing required field error for empty required values", () => {
 test("returns invalid date errors for malformed ISO dates", () => {
   assert.deepEqual(
     buildSearchRequest({
-      type: "hotel",
-      city: "las-vegas-nv-us",
-      checkIn: "2026-02-30",
-      checkOut: "2026-03-02",
+      type: "flight",
+      origin: "orl",
+      destination: "lax",
+      departDate: "2026-02-30",
+      returnDate: "2026-03-02",
     }),
     {
       ok: false,
       error: {
         code: "INVALID_DATE",
-        field: "checkIn",
-        message: "checkIn must be a valid ISO date in YYYY-MM-DD format.",
+        field: "departDate",
+        message: "departDate must be a valid ISO date in YYYY-MM-DD format.",
         value: "2026-02-30",
       },
     },
@@ -112,17 +117,18 @@ test("returns invalid date errors for malformed ISO dates", () => {
 test("returns invalid date range errors for inverted ranges", () => {
   assert.deepEqual(
     buildSearchRequest({
-      type: "car",
-      airport: "lax",
-      pickupDate: "2026-05-10",
-      dropoffDate: "2026-05-09",
+      type: "flight",
+      origin: "orl",
+      destination: "lax",
+      departDate: "2026-05-10",
+      returnDate: "2026-05-09",
     }),
     {
       ok: false,
       error: {
         code: "INVALID_DATE_RANGE",
-        field: "dropoffDate",
-        message: "dropoffDate must be on or after pickupDate.",
+        field: "returnDate",
+        message: "returnDate must be on or after departDate.",
         value: "2026-05-09",
       },
     },
@@ -133,16 +139,37 @@ test("returns invalid search type errors for unsupported search types", () => {
   assert.deepEqual(
     buildSearchRequest({
       type: "cruise",
-      airport: "lax",
+      origin: "orl",
     }),
     {
       ok: false,
       error: {
         code: "INVALID_SEARCH_TYPE",
         field: "type",
-        message: "type must be one of flight, hotel, or car.",
+        message: "type must be flight.",
         value: "cruise",
       },
     },
   );
+});
+
+test("returns invalid search type errors for search types that are no longer served", () => {
+  for (const type of ["hotel", "hotels", "car", "car-rentals"]) {
+    const result = buildSearchRequest(
+      new URLSearchParams({
+        type,
+        city: "las-vegas-nv-us",
+        airport: "lax",
+        checkIn: "2026-05-10",
+        checkOut: "2026-05-15",
+        pickupDate: "2026-05-10",
+        dropoffDate: "2026-05-15",
+      }),
+    );
+
+    assert.equal(result.ok, false);
+    assert.equal(result.ok ? null : result.error.code, "INVALID_SEARCH_TYPE");
+    assert.equal(result.ok ? null : result.error.field, "type");
+    assert.equal(result.ok ? null : result.error.value, type);
+  }
 });

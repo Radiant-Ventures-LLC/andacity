@@ -68,7 +68,9 @@ optional_var PUBLIC_SENTRY_DSN
 
 echo ""
 echo "--- Inventory (no synthetic inventory in production; docs/adr/0002) ---"
-if [[ "${ANDACITY_ALLOW_SEED_INVENTORY:-}" =~ ^(1|true|yes)$ ]]; then
+# The app trims and lowercases this flag before reading it, so do the same here.
+ALLOW_SEED_FLAG="$(printf '%s' "${ANDACITY_ALLOW_SEED_INVENTORY:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+if [[ "$ALLOW_SEED_FLAG" =~ ^(1|true|yes)$ ]]; then
   echo "  INVALID  ANDACITY_ALLOW_SEED_INVENTORY must not be enabled in production"
   FAIL=$((FAIL + 1))
 else

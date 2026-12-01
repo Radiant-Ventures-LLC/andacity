@@ -6,7 +6,7 @@
  * - Sticky experience filter bar (derived from real bestFor tags)
  * - Editorial collections (grouped by real experience tags)
  * - Destination cards with city name + airport on gradient header
- * - Whole-trip handoff panel (Explore / Flights / Hotels / Cars)
+ * - Handoff panel (Explore / Flights)
  * - /destinations?experience=<tag> filtering (canonical always /destinations)
  */
 import { component$ } from '@builder.io/qwik'
@@ -25,8 +25,6 @@ const FONT_BODY = "'Poppins',var(--system-font-family)"
 const guideHref = (d: Destination) => `/destinations/${encodeURIComponent(d.slug)}`
 const flightsHref = (d: Destination) =>
   buildFlightsSearchPath('anywhere', slugifyLocation(d.name) || 'anywhere', 'round-trip', 1)
-const hotelsHref = (d: Destination) => `/hotels?destination=${encodeURIComponent(d.query)}`
-const carsHref = (d: Destination) => `/car-rentals?q=${encodeURIComponent(d.query)}`
 
 // ─── experience tags (derived from real bestFor fields) ───────────────────────
 
@@ -62,20 +60,6 @@ const COLLECTIONS: { title: string; description: string; tags: string[] }[] = [
 const matchesTags = (d: Destination, tags: string[]) =>
   d.bestFor.some((t) => tags.includes(t))
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
-
-const formatMoney = (amount: number) => {
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 0,
-    }).format(amount)
-  } catch {
-    return `$${Math.round(amount)}`
-  }
-}
-
 // ─── component ────────────────────────────────────────────────────────────────
 
 export default component$(() => {
@@ -90,8 +74,8 @@ export default component$(() => {
   const heroEyebrow = activeTag ? 'Destinations · Filtered' : 'Destinations'
   const heroTitle = activeTag ? `Destinations for ${activeTag.toLowerCase()} trips` : 'Browse destinations'
   const heroSubtitle = activeTag
-    ? `Places tagged ${activeTag.toLowerCase()} in the Andacity destination atlas — move straight into flights, hotels, and cars.`
-    : 'A travel atlas of the places Andacity can help you plan around — then move into flights, hotels, cars, and local discovery.'
+    ? `Places tagged ${activeTag.toLowerCase()} in the Andacity destination atlas — move straight into flight search.`
+    : 'A travel atlas of the places Andacity can help you plan around — then move into flight search and local discovery.'
 
   return (
     <div style={`background:var(--ui-bg);color:var(--ui-text);font-family:${FONT_BODY}`}>
@@ -293,7 +277,7 @@ export default component$(() => {
               {activeTag ? `${activeTag} destinations` : 'All destinations'}
             </h2>
             <p class="mt-2 max-w-[72ch] text-sm" style="color:var(--ui-text-muted)">
-              Indexable destination guides. Each links to flights, hotels, and car rentals.
+              Indexable destination guides. Each links to flight search.
             </p>
           </div>
           <span class="text-sm font-medium" style="color:var(--ui-text-muted)">
@@ -351,9 +335,7 @@ export default component$(() => {
                     Best for {d.bestFor.join(', ')}.
                   </p>
                   <p class="mt-1 text-xs" style="color:var(--ui-text-muted)">
-                    {d.neighborhoods.length} neighborhood{d.neighborhoods.length === 1 ? '' : 's'} · from {formatMoney(d.priceFrom)}/night
-                    <span aria-hidden="true"> · </span>
-                    <span class="sr-only">— </span>varies by season
+                    {d.neighborhoods.length} neighborhood{d.neighborhoods.length === 1 ? '' : 's'}
                   </p>
 
                   {/* Experience tag chips (each links to experience filter) */}
@@ -370,24 +352,15 @@ export default component$(() => {
                     ))}
                   </div>
 
-                  {/* Whole-trip quick links */}
+                  {/* Flight search quick link */}
                   <div class="mt-4 flex flex-wrap gap-2">
-                    {(
-                      [
-                        { label: 'Flights', href: flightsHref(d) },
-                        { label: 'Hotels', href: hotelsHref(d) },
-                        { label: 'Cars', href: carsHref(d) },
-                      ] as const
-                    ).map(({ label, href }) => (
-                      <a
-                        key={label}
-                        href={href}
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition hover:-translate-y-px focus:outline-none focus-visible:ring-2"
-                        style="background:var(--ui-surface);color:var(--ui-text-secondary);border:1px solid var(--ui-border)"
-                      >
-                        {label}
-                      </a>
-                    ))}
+                    <a
+                      href={flightsHref(d)}
+                      class="rounded-full px-3 py-1 text-xs font-semibold transition hover:-translate-y-px focus:outline-none focus-visible:ring-2"
+                      style="background:var(--ui-surface);color:var(--ui-text-secondary);border:1px solid var(--ui-border)"
+                    >
+                      Flights
+                    </a>
                   </div>
 
                   {/* Primary action → destination guide (indexable) */}
@@ -407,7 +380,7 @@ export default component$(() => {
         )}
       </section>
 
-      {/* ── Whole-trip handoff ────────────────────────────────────────────── */}
+      {/* ── Flight search handoff ─────────────────────────────────────────── */}
       <section class="mx-auto mb-16 mt-14 max-w-6xl px-4">
         <div
           class="relative isolate overflow-hidden rounded-[var(--ui-radius-lg)] px-6 py-10 md:px-10"
@@ -430,21 +403,19 @@ export default component$(() => {
             class="mt-2 text-balance text-2xl font-bold md:text-3xl"
             style={`color:#fff;font-family:${FONT_DISPLAY}`}
           >
-            Turn a destination into a whole-trip plan
+            Turn a destination into a flight search
           </h2>
 
           <p class="mt-2 max-w-[56ch] text-sm leading-relaxed" style="color:rgba(255,255,255,0.8)">
-            Start anywhere — get inspired in Explore, then search flights, hotels, and car
-            rentals with transparent totals and clear policies.
+            Get inspired in Explore, then search flights with transparent totals and clear
+            policies.
           </p>
 
-          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="mt-6 grid gap-3 sm:grid-cols-2">
             {(
               [
                 { label: 'Explore', href: '/explore', sub: 'Discover where to go next' },
                 { label: 'Flights', href: '/flights', sub: 'Routes and nonstop options' },
-                { label: 'Hotels', href: '/hotels', sub: 'Stays with clear totals' },
-                { label: 'Car rentals', href: '/car-rentals', sub: 'Flexible pickup and classes' },
               ] as const
             ).map(({ label, href, sub }) => (
               <a
@@ -475,7 +446,7 @@ export default component$(() => {
 export const head: DocumentHead = ({ url }) => {
   const title = 'Destinations | Andacity'
   const description =
-    'Browse the places Andacity can help you plan around — destination guides with flights, hotels, and car rental links for every city.'
+    'Browse the places Andacity can help you plan around — destination guides with a flight search link for every city.'
 
   const canonicalHref = new URL('/destinations', url.origin).href
 

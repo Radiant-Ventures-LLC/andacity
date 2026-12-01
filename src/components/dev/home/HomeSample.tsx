@@ -2,7 +2,7 @@
  * CLAUDE-UI-005 — Home page sample composition.
  *
  * DEV / DESIGN-SAMPLE ONLY (rendered at /dev/ui-home). A captivating,
- * photography-first, whole-trip home page concept built entirely on the
+ * photography-first home page concept built entirely on the
  * `--ui-*` foundation + CLAUDE-UI-002 primitives. Renders inside the
  * production global shell (SiteHeader/SiteFooter via the root layout); this
  * component is only the page body. It does NOT replace src/routes/index.tsx.
@@ -46,20 +46,20 @@ const Hero = component$(() => (
           class="text-[11px] font-bold uppercase tracking-[0.2em]"
           style="color:rgba(255,255,255,0.82)"
         >
-          Flights · Hotels · Cars · Destinations
+          Flights · Destinations
         </p>
         <h1
           class="mt-3 text-balance text-4xl font-bold leading-[1.05] md:text-6xl"
           style="color:#fff;font-family:'Lexend Variable',var(--system-font-family)"
         >
-          Your whole trip, beautifully simple.
+          Find your flight.
         </h1>
         <p
           class="mt-4 max-w-[48ch] text-base md:text-lg"
           style="color:rgba(255,255,255,0.9)"
         >
-          From a spark of inspiration to a booked itinerary — search every part
-          of the journey in one calm, fast place.
+          Search and compare flights with clear total prices, or start from a
+          destination.
         </p>
       </div>
 
@@ -93,16 +93,16 @@ const Hero = component$(() => (
 ));
 
 /* ------------------------------------------------------------------ */
-/* Multi-vertical intent                                              */
+/* Search intent                                                      */
 /* ------------------------------------------------------------------ */
 
 const VerticalEntries = component$(() => (
   <ResponsiveSection
     eyebrow="Start anywhere"
-    title="Every part of the trip is a first-class start"
-    description="Book transport, lock in a stay, reserve a car, or explore places before you commit."
+    title="Start with a flight or a place"
+    description="Search flights directly, or explore places before you commit."
   >
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2">
       {HOME_VERTICAL_ENTRIES.map((v) => (
         <a
           key={v.id}
@@ -151,7 +151,7 @@ const Discovery = component$(() => (
   <ResponsiveSection
     eyebrow="Discover"
     title="Where to next"
-    description="Start with a place, then branch into flights, stays, and cars."
+    description="Start with a place, then search flights."
   >
     <div q:slot="action">
       <Button
@@ -161,7 +161,7 @@ const Discovery = component$(() => (
         label="Browse all destinations"
       />
     </div>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2">
       {HOME_DESTINATIONS.map((d) => (
         <DestinationCard
           key={d.name}
@@ -297,9 +297,9 @@ const PriceClarity = component$(() => (
 const WhyAndacity = component$(() => (
   <ResponsiveSection
     eyebrow="Why Andacity"
-    title="A calmer way to plan the whole trip"
+    title="A calmer way to search flights"
   >
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-3 md:grid-cols-3">
       {HOME_VALUE_PROPS.map((v) => (
         <div
           key={v.title}
@@ -344,9 +344,7 @@ const Editorial = component$(() => (
           href={e.href}
           class={[
             "group relative flex flex-col justify-end overflow-hidden p-5 transition hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ui-ring)]",
-            i === 0
-              ? "md:col-span-2 md:row-span-2 min-h-[18rem]"
-              : "min-h-[12rem]",
+            i === 0 ? "md:col-span-2 min-h-[18rem]" : "min-h-[12rem]",
           ]}
           style="border-radius:var(--ui-radius-lg);box-shadow:var(--ui-shadow-card)"
         >
@@ -411,8 +409,7 @@ const FinalCta = component$(() => (
         class="mx-auto mt-3 max-w-[44ch] text-sm md:text-base"
         style="color:rgba(255,255,255,0.9)"
       >
-        Start with a search or a little inspiration — Andacity keeps the whole
-        trip together.
+        Start with a flight search or browse destinations.
       </p>
       <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
         <a

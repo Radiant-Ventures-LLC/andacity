@@ -10,24 +10,7 @@ export type FlightSearchRequest = {
   returnDate?: string;
 };
 
-export type HotelSearchRequest = {
-  type: "hotel";
-  city: string;
-  checkIn: string;
-  checkOut: string;
-};
-
-export type CarSearchRequest = {
-  type: "car";
-  airport: string;
-  pickupDate: string;
-  dropoffDate: string;
-};
-
-export type SearchRequest =
-  | FlightSearchRequest
-  | HotelSearchRequest
-  | CarSearchRequest;
+export type SearchRequest = FlightSearchRequest;
 
 export type SearchRequestErrorCode =
   | "INTERNAL_ERROR"
@@ -192,6 +175,5 @@ export type SearchParams = {
   pickupLocationData?: CanonicalLocation | null;
   dropoffLocation?: string;
   dropoffLocationData?: CanonicalLocation | null;
-  driverAge?: number;
   filters?: SearchParamsFilters;
 };

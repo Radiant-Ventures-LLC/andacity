@@ -19,8 +19,9 @@ const searchServiceModule: typeof import('./searchService.ts') = await import(
 
 const { clearSearchCache } = cacheModule
 const { loadIncrementalSearchResultsApiResponse, loadSearchResultsApiResponse } = helperModule
-const { toCarSearchEntity, toFlightSearchEntity, toHotelSearchEntity } = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 const {
+  SearchExecutionError,
   clearIncrementalSearchSessions,
   executeSearchRequest,
   getIncrementalSearchSnapshot,
@@ -54,29 +55,6 @@ const buildAirportLocation = (
   displayName: `${cityName} International Airport (${airportCode})`,
 })
 
-const buildCityLocation = (
-  citySlug = 'las-vegas-nv-us',
-  cityName = 'Las Vegas',
-  primaryAirportCode = 'LAS',
-): CanonicalLocation => ({
-  locationId: `city:${citySlug}`,
-  searchSlug: citySlug,
-  kind: 'city',
-  cityId: 1,
-  airportId: null,
-  regionId: 1,
-  citySlug,
-  cityName,
-  airportName: null,
-  airportCode: null,
-  primaryAirportCode,
-  stateOrProvinceName: 'Nevada',
-  stateOrProvinceCode: 'NV',
-  countryName: 'United States',
-  countryCode: 'US',
-  displayName: `${cityName}, Nevada, United States`,
-})
-
 const buildFlightEntity = () =>
   toFlightSearchEntity(
     {
@@ -100,61 +78,6 @@ const buildFlightEntity = () =>
       departDate: '2026-05-10',
       priceAmountCents: 31800,
       snapshotTimestamp: '2026-03-14T12:00:00.000Z',
-    },
-  )
-
-const buildHotelEntity = () =>
-  toHotelSearchEntity(
-    {
-      inventoryId: 555,
-      slug: 'ace-hotel-las-vegas',
-      name: 'Ace Hotel Las Vegas',
-      neighborhood: 'The Strip',
-      stars: 4,
-      rating: 8.9,
-      reviewCount: 512,
-      priceFrom: 189,
-      currency: 'usd',
-      image: '/img/hotel.jpg',
-    },
-    {
-      checkInDate: '2026-05-10',
-      checkOutDate: '2026-05-15',
-      occupancy: 2,
-      roomType: 'king-suite',
-      priceAmountCents: 18900,
-      snapshotTimestamp: '2026-03-14T12:00:00.000Z',
-      provider: 'hotel-test-provider',
-      providerName: 'hotel-test-provider',
-      providerOfferId: 'ace-flex-king',
-      ratePlanId: 'flex-king',
-    },
-  )
-
-const buildCarEntity = () =>
-  toCarSearchEntity(
-    {
-      inventoryId: 777,
-      locationId: 'lax-airport',
-      slug: 'hertz-lax-standard',
-      name: 'Hertz',
-      pickupArea: 'LAX Terminal B',
-      vehicleName: 'Toyota RAV4',
-      category: 'SUV',
-      transmission: 'Automatic',
-      seats: 5,
-      priceFrom: 72,
-      currency: 'usd',
-      image: '/img/car.jpg',
-    },
-    {
-      providerLocationId: 'lax-airport',
-      pickupDateTime: '2026-05-10T10:00',
-      dropoffDateTime: '2026-05-15T10:00',
-      vehicleClass: 'suv',
-      priceAmountCents: 7200,
-      snapshotTimestamp: '2026-03-14T12:00:00.000Z',
-      href: '/car-rentals/hertz-lax-standard?pickupDate=2026-05-10&dropoffDate=2026-05-15',
     },
   )
 
@@ -293,102 +216,6 @@ test('returns normalized flight round-trip search results', async () => {
   assert.equal(response.body.data.metadata.totalResults, 1)
 })
 
-test('returns normalized hotel search results', async () => {
-  const provider: ProviderAdapter = {
-    provider: 'hotel-test-provider',
-    vertical: 'hotel',
-    async search(params) {
-      assert.equal(params.vertical, 'hotel')
-      assert.equal(params.destination, 'las-vegas-nv-us')
-      assert.equal(params.checkInDate, '2026-05-10')
-      assert.equal(params.checkOutDate, '2026-05-15')
-      return [buildHotelEntity()]
-    },
-    async resolveInventory() {
-      return null
-    },
-    async fetchPrice() {
-      return null
-    },
-  }
-
-  const response = await loadSearchResultsApiResponse(
-    '/api/search?type=hotel&city=las-vegas-nv-us&checkIn=2026-05-10&checkOut=2026-05-15',
-    withSearchService(provider, async (searchSlug) =>
-      searchSlug === 'las-vegas-nv-us' ? buildCityLocation() : null,
-    ),
-  )
-
-  assert.equal(response.status, 200)
-  assert.equal(response.body.ok, true)
-  if (!response.body.ok) {
-    assert.fail('expected a successful hotel api response')
-  }
-
-  assert.deepEqual(response.body.data.request, {
-    type: 'hotel',
-    city: 'las-vegas-nv-us',
-    checkIn: '2026-05-10',
-    checkOut: '2026-05-15',
-  })
-  assert.equal(response.body.data.results[0]?.vertical, 'hotel')
-  assert.deepEqual(response.body.data.metadata, {
-    vertical: 'hotel',
-    totalResults: 1,
-    providersQueried: ['hotel-test-provider'],
-    cacheHit: false,
-    searchTimeMs: response.body.data.metadata.searchTimeMs,
-  })
-  assert.ok(response.body.data.metadata.searchTimeMs >= 0)
-})
-
-test('returns normalized car search results', async () => {
-  const provider: ProviderAdapter = {
-    provider: 'car-test-provider',
-    vertical: 'car',
-    async search(params) {
-      assert.equal(params.vertical, 'car')
-      assert.equal(params.pickupLocation, 'LAX')
-      assert.equal(params.dropoffLocation, 'LAX')
-      assert.equal(params.pickupDate, '2026-05-10')
-      assert.equal(params.dropoffDate, '2026-05-15')
-      return [buildCarEntity()]
-    },
-    async resolveInventory() {
-      return null
-    },
-    async fetchPrice() {
-      return null
-    },
-  }
-
-  const response = await loadSearchResultsApiResponse(
-    '/api/search?type=car&airport=LAX&pickupDate=2026-05-10&dropoffDate=2026-05-15',
-    withSearchService(provider, async (searchSlug) =>
-      searchSlug.toUpperCase() === 'LAX'
-        ? buildAirportLocation('LAX', 'los-angeles-ca-us', 'Los Angeles')
-        : null,
-    ),
-  )
-
-  assert.equal(response.status, 200)
-  assert.equal(response.body.ok, true)
-  if (!response.body.ok) {
-    assert.fail('expected a successful car api response')
-  }
-
-  assert.deepEqual(response.body.data.request, {
-    type: 'car',
-    airport: 'LAX',
-    pickupDate: '2026-05-10',
-    dropoffDate: '2026-05-15',
-  })
-  assert.equal(response.body.data.results[0]?.vertical, 'car')
-  assert.equal(response.body.data.metadata.vertical, 'car')
-  assert.equal(response.body.data.metadata.cacheHit, false)
-  assert.equal(response.body.data.metadata.totalResults, 1)
-})
-
 test('marks cache misses in the search metadata', async () => {
   let searchCalls = 0
   const provider: ProviderAdapter = {
@@ -430,11 +257,11 @@ test('marks cache misses in the search metadata', async () => {
 test('marks cache hits in the search metadata', async () => {
   let searchCalls = 0
   const provider: ProviderAdapter = {
-    provider: 'hotel-test-provider',
-    vertical: 'hotel',
+    provider: 'flight-test-provider',
+    vertical: 'flight',
     async search() {
       searchCalls += 1
-      return [buildHotelEntity()]
+      return [buildFlightEntity()]
     },
     async resolveInventory() {
       return null
@@ -444,16 +271,19 @@ test('marks cache hits in the search metadata', async () => {
     },
   }
 
-  const overrides = withSearchService(provider, async (searchSlug) =>
-    searchSlug === 'las-vegas-nv-us' ? buildCityLocation() : null,
-  )
+  const overrides = withSearchService(provider, async (searchSlug) => {
+    const token = searchSlug.toUpperCase()
+    if (token === 'ORL') return buildAirportLocation('ORL', 'orlando-fl-us', 'Orlando')
+    if (token === 'LAX') return buildAirportLocation('LAX', 'los-angeles-ca-us', 'Los Angeles')
+    return null
+  })
 
   const first = await loadSearchResultsApiResponse(
-    '/api/search?type=hotel&city=las-vegas-nv-us&checkIn=2026-05-10&checkOut=2026-05-15',
+    '/api/search?type=flight&origin=ORL&destination=LAX&departDate=2026-05-10',
     overrides,
   )
   const second = await loadSearchResultsApiResponse(
-    '/api/search?type=hotel&city=las-vegas-nv-us&checkIn=2026-05-10&checkOut=2026-05-15',
+    '/api/search?type=flight&origin=ORL&destination=LAX&departDate=2026-05-10',
     overrides,
   )
 
@@ -589,7 +419,7 @@ test('returns incremental batches and cursor metadata for progressive polling', 
 })
 
 test('returns structured errors for invalid search types', async () => {
-  const response = await loadSearchResultsApiResponse('/api/search?type=cruise&airport=LAX')
+  const response = await loadSearchResultsApiResponse('/api/search?type=cruise&origin=LAX')
 
   assert.equal(response.status, 400)
   assert.deepEqual(response.body, {
@@ -597,9 +427,55 @@ test('returns structured errors for invalid search types', async () => {
     error: {
       code: 'INVALID_SEARCH_TYPE',
       field: 'type',
-      message: 'type must be one of flight, hotel, or car.',
+      message: 'type must be flight.',
     },
   })
+})
+
+test('returns invalid search type errors for hotel and car searches', async () => {
+  const executeSearchRequestNever = async () => {
+    assert.fail('search should not execute for a search type that is no longer served')
+  }
+
+  for (const url of [
+    '/api/search?type=hotel&city=las-vegas-nv-us&checkIn=2026-05-10&checkOut=2026-05-15',
+    '/api/search?type=car&airport=LAX&pickupDate=2026-05-10&dropoffDate=2026-05-15',
+  ]) {
+    const response = await loadSearchResultsApiResponse(url, {
+      executeSearchRequest: executeSearchRequestNever,
+    })
+
+    assert.equal(response.status, 400)
+    assert.deepEqual(response.body, {
+      ok: false,
+      error: {
+        code: 'INVALID_SEARCH_TYPE',
+        field: 'type',
+        message: 'type must be flight.',
+      },
+    })
+  }
+
+  for (const route of [
+    '/hotels/search/las-vegas-nv-us/2026-05-10/2026-05-15',
+    '/car-rentals/search/LAX/2026-05-10/2026-05-15',
+  ]) {
+    const response = await loadIncrementalSearchResultsApiResponse(
+      `/api/search?incremental=1&route=${encodeURIComponent(route)}`,
+      {
+        getIncrementalSearchSnapshot: executeSearchRequestNever,
+      },
+    )
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.ok, false)
+    if (response.body.ok) {
+      assert.fail('expected an invalid search type error')
+    }
+
+    assert.equal(response.body.error.code, 'INVALID_SEARCH_TYPE')
+    assert.equal(response.body.error.field, 'route')
+  }
 })
 
 test('returns structured errors for missing required fields', async () => {
@@ -619,23 +495,17 @@ test('returns structured errors for missing required fields', async () => {
 })
 
 test('returns structured errors for invalid location codes', async () => {
-  const provider: ProviderAdapter = {
-    provider: 'car-test-provider',
-    vertical: 'car',
-    async search() {
-      assert.fail('provider search should not run for invalid car airport input')
-    },
-    async resolveInventory() {
-      return null
-    },
-    async fetchPrice() {
-      return null
-    },
-  }
-
   const response = await loadSearchResultsApiResponse(
-    '/api/search?type=car&airport=ZZZ&pickupDate=2026-05-10&dropoffDate=2026-05-15',
-    withSearchService(provider, async () => null),
+    '/api/search?type=flight&origin=ZZZ&destination=LAX&departDate=2026-05-10',
+    {
+      executeSearchRequest: async () => {
+        throw new SearchExecutionError(
+          'LOCATION_NOT_FOUND',
+          'origin "ZZZ" could not be mapped to a supported airport code.',
+          { status: 404 },
+        )
+      },
+    },
   )
 
   assert.equal(response.status, 400)
@@ -643,46 +513,15 @@ test('returns structured errors for invalid location codes', async () => {
     ok: false,
     error: {
       code: 'INVALID_LOCATION_CODE',
-      field: 'airport',
-      message: 'airport must reference a supported airport code.',
-    },
-  })
-})
-
-test('returns structured errors for invalid city slugs', async () => {
-  const provider: ProviderAdapter = {
-    provider: 'hotel-test-provider',
-    vertical: 'hotel',
-    async search() {
-      assert.fail('provider search should not run for invalid hotel city input')
-    },
-    async resolveInventory() {
-      return null
-    },
-    async fetchPrice() {
-      return null
-    },
-  }
-
-  const response = await loadSearchResultsApiResponse(
-    '/api/search?type=hotel&city=not-a-real-supported-city&checkIn=2026-05-10&checkOut=2026-05-15',
-    withSearchService(provider, async () => null),
-  )
-
-  assert.equal(response.status, 400)
-  assert.deepEqual(response.body, {
-    ok: false,
-    error: {
-      code: 'INVALID_CITY_SLUG',
-      field: 'city',
-      message: 'city must reference a supported city slug.',
+      field: 'origin',
+      message: 'origin must reference a supported airport code.',
     },
   })
 })
 
 test('returns structured errors for invalid date ranges', async () => {
   const response = await loadSearchResultsApiResponse(
-    '/api/search?type=car&airport=LAX&pickupDate=2026-05-15&dropoffDate=2026-05-10',
+    '/api/search?type=flight&origin=ORL&destination=LAX&departDate=2026-05-15&returnDate=2026-05-10',
   )
 
   assert.equal(response.status, 400)
@@ -690,8 +529,8 @@ test('returns structured errors for invalid date ranges', async () => {
     ok: false,
     error: {
       code: 'INVALID_DATE_RANGE',
-      field: 'dropoffDate',
-      message: 'dropoffDate must be on or after pickupDate.',
+      field: 'returnDate',
+      message: 'returnDate must be on or after departDate.',
     },
   })
 })

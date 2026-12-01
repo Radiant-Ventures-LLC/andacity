@@ -28,6 +28,5 @@ export const mapSavedTravelerToCheckoutTraveler = (input: {
     issuingCountry: traveler.issuingCountry,
     knownTravelerNumber: traveler.knownTravelerNumber,
     redressNumber: traveler.redressNumber,
-    driverAge: traveler.driverAge,
   };
 };

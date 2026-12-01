@@ -11,10 +11,7 @@ export const getCheckoutTravelerRequirements = (
 
   const hasTravelItems = checkoutItems.length > 0;
   const hasContactRequiredItem = checkoutItems.some(
-    (item) =>
-      item.vertical === "flight" ||
-      item.vertical === "hotel" ||
-      item.vertical === "car",
+    (item) => item.vertical === "flight",
   );
 
   const globalGroups: RequiredTravelerGroup[] =

@@ -44,8 +44,8 @@ export default component$(() => {
             <h2 class="mb-2 text-base font-semibold" style="color:var(--ui-text)">What Andacity Does</h2>
             <p>
               Andacity is a travel search and comparison tool. We help you discover and compare
-              flights, hotels, and car rentals. Andacity is a search and discovery service — we
-              are not a travel agency, airline, hotel, or car rental company, and we are not the
+              flights. Andacity is a search and discovery service — we
+              are not a travel agency or airline, and we are not the
               merchant of record for any booking.
             </p>
             <p class="mt-3">

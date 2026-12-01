@@ -20,9 +20,7 @@ import { PageShell } from "~/components/ui/PageShell";
 import { HeroSection } from "~/components/ui/HeroSection";
 import { SearchPanel } from "~/components/ui/SearchPanel";
 import { ResponsiveSection } from "~/components/ui/ResponsiveSection";
-import { HotelCard } from "~/components/ui/HotelCard";
 import { FlightCard } from "~/components/ui/FlightCard";
-import { CarCard } from "~/components/ui/CarCard";
 import { DestinationCard } from "~/components/ui/DestinationCard";
 import { Button } from "~/components/ui/Button";
 
@@ -36,31 +34,29 @@ const SEARCH_FIELDS = [
   { label: "Dates", value: "Jun 14 – 20" },
   { label: "Travelers", value: "2 adults" },
 ];
-const HOTEL = { name: "Memmo Alfama", area: "Alfama", rating: 9.4, reviewCount: 1204, stars: 5, priceTotal: "$612", priceQualifier: "Total · 3 nights", badges: ["Free cancellation"] };
 const FLIGHT = { airline: "TAP Air", duration: "6h 40m", stops: "Nonstop", departTime: "07:20", departCode: "JFK", arriveTime: "19:00", arriveCode: "LIS", price: "$486" };
-const CAR = { name: "Intermediate SUV", spec: "Auto · 5 seats", pickup: "LIS Airport", pricePerDay: "$41" };
+const FLIGHT_ALT = { airline: "United", duration: "9h 15m", stops: "1 stop", departTime: "17:45", departCode: "EWR", arriveTime: "08:00", arriveCode: "LIS", price: "$431" };
 const DEST = { name: "Lisbon", meta: "From $480 · 6h flights", tag: "Trending" };
 
 /** Tall sample page body so the sticky/condense header behavior is visible. */
 const SampleBody = component$(() => (
   <>
     <HeroSection
-      eyebrow="Plan the whole trip"
-      title="Calm confidence for the whole trip"
-      subtitle="Flights, stays, and cars in one place — fast to search, easy to trust."
+      eyebrow="Search flights"
+      title="Find your flight"
+      subtitle="Search and compare flights with clear total prices."
     >
       <SearchPanel fields={SEARCH_FIELDS} actionLabel="Search" />
     </HeroSection>
 
     <div class="mx-auto max-w-6xl px-4">
-      <ResponsiveSection eyebrow="Featured" title="Stays travelers love this week" container={false}>
+      <ResponsiveSection eyebrow="Featured" title="Sample result cards" container={false}>
         <div q:slot="action">
           <Button variant="ghost" size="sm" label="View all" />
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <HotelCard model={HOTEL} />
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FlightCard model={FLIGHT} />
-          <CarCard model={CAR} />
+          <FlightCard model={FLIGHT_ALT} />
           <DestinationCard model={DEST} />
         </div>
       </ResponsiveSection>

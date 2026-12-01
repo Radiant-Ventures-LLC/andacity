@@ -4,25 +4,15 @@ import { addDays, parseIsoDate, toIsoDate } from "../fns/format.js";
 const DEFAULT_DENSE_HORIZON_DAYS = 120;
 const SUPPORTED_HORIZON_DAYS = [90, 120, 180];
 const DEFAULT_TOP_CITY_COUNT = 150;
-const DEFAULT_DENSE_CITY_CUTOFF = 100;
 const DEFAULT_STORAGE_TARGET_GB = 50;
 
 const DEFAULTS = {
   seed: "andacity-seed-v2-rolling-horizon",
   topCityCount: DEFAULT_TOP_CITY_COUNT,
-  denseCityCutoff: DEFAULT_DENSE_CITY_CUTOFF,
   storageTargetGb: DEFAULT_STORAGE_TARGET_GB,
   defaultHorizonDays: DEFAULT_DENSE_HORIZON_DAYS,
   supportedHorizonDays: SUPPORTED_HORIZON_DAYS,
   flightSeasonBuckets: 6,
-  hotelDensity: {
-    denseCityHotels: 8,
-    secondaryCityHotels: 5,
-  },
-  carDensity: {
-    denseCityInventory: 6,
-    secondaryCityInventory: 3,
-  },
   flightDensity: {
     minRoutesPerCity: 70,
     targetRoutesPerCity: 72,
@@ -62,31 +52,6 @@ export const resolveSeedConfig = (overrides = {}) => {
   const topCityCount = toPositiveInt(
     overrides.topCityCount ?? process.env.TOP_CITY_COUNT,
     DEFAULTS.topCityCount,
-  );
-  const denseCityCutoff = Math.min(
-    topCityCount,
-    toPositiveInt(
-      overrides.denseCityCutoff ?? process.env.DENSE_CITY_CUTOFF,
-      DEFAULTS.denseCityCutoff,
-    ),
-  );
-
-  const denseCityHotels = toPositiveInt(
-    overrides.hotelDenseCityCount ?? process.env.HOTELS_DENSE_CITY_COUNT,
-    DEFAULTS.hotelDensity.denseCityHotels,
-  );
-  const secondaryCityHotels = toPositiveInt(
-    overrides.hotelSecondaryCityCount ??
-      process.env.HOTELS_SECONDARY_CITY_COUNT,
-    DEFAULTS.hotelDensity.secondaryCityHotels,
-  );
-  const denseCityCars = toPositiveInt(
-    overrides.carDenseCityCount ?? process.env.CARS_DENSE_CITY_COUNT,
-    DEFAULTS.carDensity.denseCityInventory,
-  );
-  const secondaryCityCars = toPositiveInt(
-    overrides.carSecondaryCityCount ?? process.env.CARS_SECONDARY_CITY_COUNT,
-    DEFAULTS.carDensity.secondaryCityInventory,
   );
   const targetRoutesPerCity = Math.max(
     DEFAULTS.flightDensity.minRoutesPerCity,
@@ -144,7 +109,6 @@ export const resolveSeedConfig = (overrides = {}) => {
   return {
     seed: String(overrides.seed ?? process.env.SEED_KEY ?? DEFAULTS.seed),
     topCityCount,
-    denseCityCutoff,
     storageTargetGb,
     defaultHorizonDays: DEFAULTS.defaultHorizonDays,
     supportedHorizonDays: DEFAULTS.supportedHorizonDays.slice(),
@@ -154,14 +118,6 @@ export const resolveSeedConfig = (overrides = {}) => {
     availabilityAnchorDate: horizonStartDate,
     availabilityWindowDays: horizonDays,
     flightSeasonBuckets: DEFAULTS.flightSeasonBuckets,
-    hotelDensity: {
-      denseCityHotels,
-      secondaryCityHotels,
-    },
-    carDensity: {
-      denseCityInventory: denseCityCars,
-      secondaryCityInventory: secondaryCityCars,
-    },
     flightDensity: {
       minRoutesPerCity: DEFAULTS.flightDensity.minRoutesPerCity,
       targetRoutesPerCity,
@@ -170,8 +126,6 @@ export const resolveSeedConfig = (overrides = {}) => {
       extraPopularDailyItineraries,
       fareVariantsPerItinerary,
     },
-    hotelsPerCity: denseCityHotels,
-    carsPerCity: denseCityCars,
     flightsPerPairing: baseDailyItineraries,
     minFlightPairingsPerCity: DEFAULTS.flightDensity.minRoutesPerCity,
   };
@@ -189,35 +143,4 @@ export const getRollingHorizonDates = (config = SEED_CONFIG) => {
   }
 
   return dates;
-};
-
-export const isDenseInventoryCity = (city, config = SEED_CONFIG) => {
-  return Number(city?.rank || Number.MAX_SAFE_INTEGER) <= config.denseCityCutoff;
-};
-
-export const hotelCountForCity = (city, config = SEED_CONFIG) => {
-  return isDenseInventoryCity(city, config)
-    ? config.hotelDensity.denseCityHotels
-    : config.hotelDensity.secondaryCityHotels;
-};
-
-export const carInventoryCountForCity = (city, config = SEED_CONFIG) => {
-  return isDenseInventoryCity(city, config)
-    ? config.carDensity.denseCityInventory
-    : config.carDensity.secondaryCityInventory;
-};
-
-export const DEMO_IMAGE_SETS = {
-  hotels: [
-    "/img/demo/hotel-1.jpg",
-    "/img/demo/hotel-2.jpg",
-    "/img/demo/hotel-3.jpg",
-    "/img/demo/hotel-4.jpg",
-  ],
-  cars: [
-    "/img/demo/car-1.jpg",
-    "/img/demo/car-2.jpg",
-    "/img/demo/car-3.jpg",
-    "/img/demo/car-4.jpg",
-  ],
 };

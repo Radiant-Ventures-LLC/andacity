@@ -1,32 +1,16 @@
 import { normalizeIsoDate } from "~/lib/date/validateDate";
 import type { SearchVertical } from "~/types/search-entity";
 import type {
-  CarSearchRequest,
   FlightSearchRequest,
-  HotelSearchRequest,
   SearchRequestError,
   SearchRequestResult,
 } from "~/types/search";
 
 const AIRPORT_CODE_PATTERN = /^[A-Za-z]{3}$/;
-const CITY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const SEARCH_TYPE_ALIASES: Record<string, SearchVertical> = {
-  car: "car",
-  cars: "car",
-  carrental: "car",
-  carrentals: "car",
-  "car-rental": "car",
-  "car-rentals": "car",
   flight: "flight",
   flights: "flight",
-  hotel: "hotel",
-  hotels: "hotel",
-  lodging: "hotel",
-  rental: "car",
-  rentals: "car",
-  stay: "hotel",
-  stays: "hotel",
 };
 
 export type SearchRequestInput = URLSearchParams | Record<string, unknown>;
@@ -103,7 +87,7 @@ const parseSearchType = (input: SearchRequestInput) => {
   if (!type) {
     return createError(
       "INVALID_SEARCH_TYPE",
-      "type must be one of flight, hotel, or car.",
+      "type must be flight.",
       {
         field: "type",
         value: toText(rawType),
@@ -139,35 +123,6 @@ const parseAirportCode = (
   return {
     ok: true,
     data: code,
-  } satisfies BuildSearchRequestSuccess<string>;
-};
-
-const parseCitySlug = (
-  input: SearchRequestInput,
-  field: string,
-  ...aliases: string[]
-) => {
-  const rawValue = readFirstInputValue(input, ...aliases);
-  const text = toText(rawValue);
-  if (!text) {
-    return createMissingFieldError(field);
-  }
-
-  const slug = text.toLowerCase();
-  if (!CITY_SLUG_PATTERN.test(slug)) {
-    return createError(
-      "INVALID_CITY_SLUG",
-      `${field} must be a lowercase kebab-case city slug.`,
-      {
-        field,
-        value: text,
-      },
-    );
-  }
-
-  return {
-    ok: true,
-    data: slug,
   } satisfies BuildSearchRequestSuccess<string>;
 };
 
@@ -312,97 +267,9 @@ const buildFlightSearchRequest = (input: SearchRequestInput): SearchRequestResul
   };
 };
 
-const buildHotelSearchRequest = (input: SearchRequestInput): SearchRequestResult => {
-  const city = parseCitySlug(input, "city", "city", "citySlug", "destination", "destinationSlug");
-  if (!city.ok) return city;
-
-  const checkIn = parseIsoDate(input, "checkIn", "checkIn", "checkInDate");
-  if (!checkIn.ok) return checkIn;
-
-  const checkOut = parseIsoDate(input, "checkOut", "checkOut", "checkOutDate");
-  if (!checkOut.ok) return checkOut;
-
-  const dateRangeError = validateDateRange(
-    checkIn.data,
-    checkOut.data,
-    "checkIn",
-    "checkOut",
-  );
-  if (dateRangeError) return dateRangeError;
-
-  const request: HotelSearchRequest = {
-    type: "hotel",
-    city: city.data,
-    checkIn: checkIn.data,
-    checkOut: checkOut.data,
-  };
-
-  return {
-    ok: true,
-    data: request,
-  };
-};
-
-const buildCarSearchRequest = (input: SearchRequestInput): SearchRequestResult => {
-  const airport = parseAirportCode(
-    input,
-    "airport",
-    "airport",
-    "airportCode",
-    "pickupAirport",
-  );
-  if (!airport.ok) return airport;
-
-  const pickupDate = parseIsoDate(
-    input,
-    "pickupDate",
-    "pickupDate",
-    "pickupOn",
-    "departDate",
-  );
-  if (!pickupDate.ok) return pickupDate;
-
-  const dropoffDate = parseIsoDate(
-    input,
-    "dropoffDate",
-    "dropoffDate",
-    "dropoffOn",
-    "returnDate",
-  );
-  if (!dropoffDate.ok) return dropoffDate;
-
-  const dateRangeError = validateDateRange(
-    pickupDate.data,
-    dropoffDate.data,
-    "pickupDate",
-    "dropoffDate",
-  );
-  if (dateRangeError) return dateRangeError;
-
-  const request: CarSearchRequest = {
-    type: "car",
-    airport: airport.data,
-    pickupDate: pickupDate.data,
-    dropoffDate: dropoffDate.data,
-  };
-
-  return {
-    ok: true,
-    data: request,
-  };
-};
-
 export const buildSearchRequest = (input: SearchRequestInput): SearchRequestResult => {
   const type = parseSearchType(input);
   if (!type.ok) return type;
 
-  if (type.data === "flight") {
-    return buildFlightSearchRequest(input);
-  }
-
-  if (type.data === "hotel") {
-    return buildHotelSearchRequest(input);
-  }
-
-  return buildCarSearchRequest(input);
+  return buildFlightSearchRequest(input);
 };

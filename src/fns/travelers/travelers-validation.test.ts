@@ -26,7 +26,6 @@ const baseItem = (overrides: Partial<CheckoutItemSnapshot>): CheckoutItemSnapsho
   inventory: {
     inventoryId: "flight:test",
     providerInventoryId: 100,
-    hotelAvailabilitySnapshotId: null,
     availability: null,
     bookableEntity: null,
     providerMetadata: {},
@@ -70,7 +69,6 @@ const profile = (
   issuingCountry: "US",
   knownTravelerNumber: null,
   redressNumber: null,
-  driverAge: 30,
   createdAt: "2026-03-19T10:00:00.000Z",
   updatedAt: "2026-03-19T10:00:00.000Z",
   ...overrides,
@@ -123,83 +121,115 @@ test("flags flight passenger count mismatches", async () => {
   );
 });
 
-test("requires a primary hotel guest", async () => {
-  const hotel = baseItem({
+test("checks passenger assignments separately for each flight on the trip", async () => {
+  const outbound = baseItem({
     tripItemId: 3,
-    itemType: "hotel",
-    vertical: "hotel",
     inventory: {
       ...baseItem({}).inventory,
-      inventoryId: "hotel:3",
-      providerMetadata: { occupancy: 2 },
+      inventoryId: "flight:3",
+      providerMetadata: { passengers: 1 },
     },
   });
-  const result = await validateCheckoutTravelers({
-    checkoutSessionId: "cko_test",
-    checkoutItems: [hotel],
-    profiles: [profile("trv_contact", "primary_contact")],
-    assignments: [assignment("asg_contact", "primary_contact", null, "trv_contact", true)],
-  });
-
-  assert.equal(
-    result.validationSummary.issues.some(
-      (issue) => issue.code === "MISSING_PRIMARY_GUEST",
-    ),
-    true,
-  );
-});
-
-test("requires a primary car driver", async () => {
-  const car = baseItem({
+  const inbound = baseItem({
     tripItemId: 4,
-    itemType: "car",
-    vertical: "car",
     inventory: {
       ...baseItem({}).inventory,
-      inventoryId: "car:4",
-      providerMetadata: { minDriverAge: 25 },
+      inventoryId: "flight:4",
+      providerMetadata: { passengers: 1 },
+    },
+  });
+  const profiles = [
+    profile("trv_passenger", "passenger"),
+    profile("trv_contact", "primary_contact"),
+  ];
+  const outboundOnly = [
+    assignment("asg_outbound", "passenger", "trip-item:3:flight:3", "trv_passenger"),
+    assignment("asg_contact", "primary_contact", null, "trv_contact", true),
+  ];
+
+  const partial = await validateCheckoutTravelers({
+    checkoutSessionId: "cko_test",
+    checkoutItems: [outbound, inbound],
+    profiles,
+    assignments: outboundOnly,
+  });
+
+  assert.equal(partial.requirements.length, 3);
+  assert.equal(partial.validationSummary.status, "incomplete");
+  assert.deepEqual(
+    partial.validationSummary.issues
+      .filter((issue) => issue.code === "PASSENGER_COUNT_MISMATCH")
+      .map((issue) => issue.checkoutItemKey),
+    ["trip-item:4:flight:4"],
+  );
+
+  const complete = await validateCheckoutTravelers({
+    checkoutSessionId: "cko_test",
+    checkoutItems: [outbound, inbound],
+    profiles,
+    assignments: [
+      ...outboundOnly,
+      assignment("asg_inbound", "passenger", "trip-item:4:flight:4", "trv_passenger"),
+    ],
+  });
+
+  assert.equal(complete.validationSummary.status, "complete");
+});
+
+test("requires a primary checkout contact", async () => {
+  const flight = baseItem({
+    tripItemId: 5,
+    inventory: {
+      ...baseItem({}).inventory,
+      inventoryId: "flight:5",
+      providerMetadata: { passengers: 1 },
     },
   });
   const result = await validateCheckoutTravelers({
     checkoutSessionId: "cko_test",
-    checkoutItems: [car],
-    profiles: [profile("trv_contact", "primary_contact")],
-    assignments: [assignment("asg_contact", "primary_contact", null, "trv_contact", true)],
+    checkoutItems: [flight],
+    profiles: [
+      profile("trv_passenger", "passenger"),
+      profile("trv_contact", "primary_contact"),
+    ],
+    assignments: [
+      assignment("asg_passenger", "passenger", "trip-item:5:flight:5", "trv_passenger"),
+      assignment("asg_contact", "primary_contact", null, "trv_contact", false),
+    ],
   });
 
   assert.equal(
     result.validationSummary.issues.some(
-      (issue) => issue.code === "MISSING_PRIMARY_DRIVER",
+      (issue) =>
+        issue.code === "TRAVELER_ASSIGNMENT_MISSING" &&
+        issue.groupId === "checkout:primary-contact",
     ),
     true,
   );
 });
 
-test("flags invalid traveler fields and driver age", async () => {
-  const car = baseItem({
+test("flags invalid traveler fields and missing passport details", async () => {
+  const flight = baseItem({
     tripItemId: 5,
-    itemType: "car",
-    vertical: "car",
     inventory: {
       ...baseItem({}).inventory,
-      inventoryId: "car:5",
-      providerMetadata: { minDriverAge: 30 },
+      inventoryId: "flight:5",
+      providerMetadata: { passengers: 1, requiresPassport: true },
     },
   });
-  const badDriver = profile("trv_bad", "driver", {
+  const badPassenger = profile("trv_bad", "passenger", {
     dateOfBirth: "2099-01-01",
     email: "invalid-email",
     phone: "abc",
     documentType: "national_id",
-    driverAge: 20,
   });
 
   const result = await validateCheckoutTravelers({
     checkoutSessionId: "cko_test",
-    checkoutItems: [car],
-    profiles: [badDriver, profile("trv_contact", "primary_contact")],
+    checkoutItems: [flight],
+    profiles: [badPassenger, profile("trv_contact", "primary_contact")],
     assignments: [
-      assignment("asg_driver", "driver", "trip-item:5:car:5", "trv_bad", true),
+      assignment("asg_passenger", "passenger", "trip-item:5:flight:5", "trv_bad"),
       assignment("asg_contact", "primary_contact", null, "trv_contact", true),
     ],
   });
@@ -208,7 +238,7 @@ test("flags invalid traveler fields and driver age", async () => {
   assert.equal(codes.has("INVALID_DATE_OF_BIRTH"), true);
   assert.equal(codes.has("INVALID_EMAIL"), true);
   assert.equal(codes.has("INVALID_PHONE"), true);
-  assert.equal(codes.has("DRIVER_AGE_INVALID"), true);
+  assert.equal(codes.has("DOCUMENT_REQUIRED"), true);
 });
 
 test("detects assignment mismatches to missing profiles", async () => {

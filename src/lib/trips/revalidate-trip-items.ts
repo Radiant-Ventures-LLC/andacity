@@ -1,4 +1,4 @@
-import { parseInventoryId, type ParsedCarInventoryId, type ParsedFlightInventoryId, type ParsedHotelInventoryId, type ParsedInventoryId } from '~/lib/inventory/inventory-id'
+import { parseInventoryId, type ParsedFlightInventoryId, type ParsedInventoryId } from '~/lib/inventory/inventory-id'
 import {
   normalizeTripItemSnapshotCurrencyCode,
   normalizeTripItemSnapshotPriceCents,
@@ -48,14 +48,8 @@ export type TripItemRevalidationResolverInput<
 }
 
 export type TripItemRevalidationResolver = {
-  hotel: (
-    input: TripItemRevalidationResolverInput<ParsedHotelInventoryId>,
-  ) => Promise<ResolvedTripItemCurrentInventory | null>
   flight: (
     input: TripItemRevalidationResolverInput<ParsedFlightInventoryId>,
-  ) => Promise<ResolvedTripItemCurrentInventory | null>
-  car: (
-    input: TripItemRevalidationResolverInput<ParsedCarInventoryId>,
   ) => Promise<ResolvedTripItemCurrentInventory | null>
 }
 
@@ -232,115 +226,6 @@ const compareFlightInventories = (
     snapshotDate: snapshotInventory.departDate,
     currentDate: currentInventory.departDate,
   }
-}
-
-const compareHotelInventories = (
-  snapshotInventory: ParsedHotelInventoryId,
-  currentInventory: ParsedHotelInventoryId,
-) => {
-  if (
-    snapshotInventory.provider !== currentInventory.provider ||
-    snapshotInventory.hotelId !== currentInventory.hotelId ||
-    snapshotInventory.providerOfferId !== currentInventory.providerOfferId ||
-    snapshotInventory.ratePlanId !== currentInventory.ratePlanId ||
-    snapshotInventory.boardType !== currentInventory.boardType ||
-    snapshotInventory.cancellationPolicy !== currentInventory.cancellationPolicy ||
-    snapshotInventory.roomType !== currentInventory.roomType ||
-    snapshotInventory.occupancy !== currentInventory.occupancy
-  ) {
-    return {
-      mismatch: true,
-      dateChanged: false,
-      snapshotDate: snapshotInventory.checkInDate,
-      currentDate: currentInventory.checkInDate,
-    }
-  }
-
-  const snapshotDates = [
-    snapshotInventory.checkInDate,
-    snapshotInventory.checkOutDate,
-  ].join(':')
-  const currentDates = [
-    currentInventory.checkInDate,
-    currentInventory.checkOutDate,
-  ].join(':')
-
-  return {
-    mismatch: false,
-    dateChanged: snapshotDates !== currentDates,
-    snapshotDate: snapshotDates,
-    currentDate: currentDates,
-  }
-}
-
-const compareCarInventories = (
-  snapshotInventory: ParsedCarInventoryId,
-  currentInventory: ParsedCarInventoryId,
-) => {
-  if (
-    snapshotInventory.providerLocationId !== currentInventory.providerLocationId ||
-    snapshotInventory.vehicleClass !== currentInventory.vehicleClass
-  ) {
-    return {
-      mismatch: true,
-      dateChanged: false,
-      snapshotDate: snapshotInventory.pickupDateTime,
-      currentDate: currentInventory.pickupDateTime,
-    }
-  }
-
-  const snapshotDates = [
-    snapshotInventory.pickupDateTime,
-    snapshotInventory.dropoffDateTime,
-  ].join(':')
-  const currentDates = [
-    currentInventory.pickupDateTime,
-    currentInventory.dropoffDateTime,
-  ].join(':')
-
-  return {
-    mismatch: false,
-    dateChanged: snapshotDates !== currentDates,
-    snapshotDate: snapshotDates,
-    currentDate: currentDates,
-  }
-}
-
-const isLegacyHotelInventoryEquivalent = (
-  snapshotInventory: ParsedHotelInventoryId,
-  currentInventory: ParsedHotelInventoryId,
-) => {
-  return (
-    !snapshotInventory.provider &&
-    !snapshotInventory.providerOfferId &&
-    !snapshotInventory.ratePlanId &&
-    !snapshotInventory.boardType &&
-    !snapshotInventory.cancellationPolicy &&
-    snapshotInventory.roomType === 'standard' &&
-    snapshotInventory.hotelId === currentInventory.hotelId &&
-    snapshotInventory.occupancy === currentInventory.occupancy &&
-    snapshotInventory.checkInDate === currentInventory.checkInDate &&
-    snapshotInventory.checkOutDate === currentInventory.checkOutDate
-  )
-}
-
-const isLegacyCarInventoryEquivalent = (input: {
-  item: TripItemRevalidationCandidate
-  snapshotInventory: ParsedCarInventoryId
-  currentInventory: ParsedCarInventoryId
-}) => {
-  const providerInventoryId =
-    input.item.providerInventoryId != null
-      ? String(input.item.providerInventoryId)
-      : null
-
-  return (
-    input.snapshotInventory.vehicleClass === 'standard' &&
-    providerInventoryId != null &&
-    input.snapshotInventory.providerLocationId === providerInventoryId &&
-    input.snapshotInventory.pickupDateTime === input.currentInventory.pickupDateTime &&
-    input.snapshotInventory.dropoffDateTime === input.currentInventory.dropoffDateTime
-  )
 }
 
 export const normalizeRevalidationTimestamp = (
@@ -622,41 +507,9 @@ export const compareSnapshotToCurrentInventory = (input: {
     ]
   }
 
-  const comparison =
-    input.parsedInventory.vertical === 'flight' &&
-      currentParsedInventory.vertical === 'flight'
-      ? compareFlightInventories(input.parsedInventory, currentParsedInventory)
-      : input.parsedInventory.vertical === 'hotel' &&
-          currentParsedInventory.vertical === 'hotel'
-        ? compareHotelInventories(input.parsedInventory, currentParsedInventory)
-        : input.parsedInventory.vertical === 'car' &&
-            currentParsedInventory.vertical === 'car'
-          ? compareCarInventories(input.parsedInventory, currentParsedInventory)
-          : {
-            mismatch: true,
-            dateChanged: false,
-            snapshotDate: null,
-            currentDate: null,
-          }
+  const comparison = compareFlightInventories(input.parsedInventory, currentParsedInventory)
 
   if (comparison.mismatch) {
-    const allowLegacyMatch =
-      input.parsedInventory.vertical === 'hotel' &&
-        currentParsedInventory.vertical === 'hotel'
-        ? isLegacyHotelInventoryEquivalent(input.parsedInventory, currentParsedInventory)
-        : input.parsedInventory.vertical === 'car' &&
-            currentParsedInventory.vertical === 'car'
-          ? isLegacyCarInventoryEquivalent({
-            item: input.item,
-            snapshotInventory: input.parsedInventory,
-            currentInventory: currentParsedInventory,
-          })
-          : false
-
-    if (allowLegacyMatch) {
-      return []
-    }
-
     return [
       buildTripItemRevalidationIssue({
         code: 'inventory_mismatch',
@@ -801,24 +654,11 @@ export const revalidateTripItem = async (
   }
 
   try {
-    const currentInventory =
-      parsedInventory.vertical === 'hotel'
-        ? await resolver.hotel({
-          item,
-          parsedInventory,
-          checkedAt,
-        })
-        : parsedInventory.vertical === 'flight'
-          ? await resolver.flight({
-            item,
-            parsedInventory,
-            checkedAt,
-          })
-          : await resolver.car({
-            item,
-            parsedInventory,
-            checkedAt,
-          })
+    const currentInventory = await resolver.flight({
+      item,
+      parsedInventory,
+      checkedAt,
+    })
 
     if (isTripItemInventoryMissing(currentInventory)) {
       issues.push(

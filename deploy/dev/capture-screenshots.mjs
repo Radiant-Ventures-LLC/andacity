@@ -25,15 +25,10 @@ const PAGES = [
   ["02-explore", "/explore/"],
   ["03-destinations", "/destinations/"],
   ["04-destination-detail", { discover: "/destinations/", match: /^\/destinations\/[^/?#]+\/?$/ }],
-  ["05-hotels", "/hotels/"],
-  ["06-hotels-paris", "/hotels/in/paris/"],
-  ["07-hotel-detail", { discover: "/hotels/in/paris/", match: /^\/hotels\/(?!in\/|search\/|stay\/)[^/?#]+\/?$/ }],
-  ["08-flights", "/flights/"],
-  ["09-flight-results-den-jfk", `/flights/search/DEN-JFK/${DEPART}/return/${RETURN}/`],
-  ["10-flight-itinerary", { discover: `/flights/search/DEN-JFK/${DEPART}/return/${RETURN}/`, match: /^\/flights\/itinerary\// }],
-  ["11-car-rentals", "/car-rentals/"],
-  ["12-car-results-den", `/car-rentals/search/DEN/${DEPART}/2026-12-14/`],
-  ["13-my-trips", "/my-trips/"],
+  ["05-flights", "/flights/"],
+  ["06-flight-results-den-jfk", `/flights/search/DEN-JFK/${DEPART}/return/${RETURN}/`],
+  ["07-flight-itinerary", { discover: `/flights/search/DEN-JFK/${DEPART}/return/${RETURN}/`, match: /^\/flights\/itinerary\// }],
+  ["08-my-trips", "/my-trips/"],
 ];
 
 const VIEWPORTS = [

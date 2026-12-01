@@ -5,9 +5,9 @@ import { HomePage } from "~/components/home/HomePage";
 export default component$(() => <HomePage />);
 
 export const head: DocumentHead = ({ url }) => {
-  const title = "Andacity | Flights, Hotels, Car Rentals, and Discovery";
+  const title = "Andacity | Flight Search and Destinations";
   const description =
-    "Plan the whole trip in one place with Andacity: search flights, hotels, car rentals, and explore destinations.";
+    "Search and compare flights with Andacity, and explore destinations.";
   const canonicalHref = new URL("/", url.origin).href;
   const ogImage = new URL("/og/home.png", url.origin).href;
 

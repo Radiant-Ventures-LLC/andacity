@@ -8,32 +8,22 @@ import type {
 
 const ROUTE_BASE_SEGMENTS: Record<BookableVertical, readonly [string, string]> = {
   flight: ["flights", "itinerary"],
-  hotel: ["hotels", "stay"],
-  car: ["cars", "rental"],
 };
 
 const ROUTE_SEGMENT_COUNTS: Record<BookableVertical, readonly number[]> = {
   flight: [5],
-  hotel: [2, 5],
-  car: [4],
 };
 
 const SEARCH_HREFS: Record<BookableVertical, string> = {
   flight: "/flights",
-  hotel: "/hotels",
-  car: "/car-rentals",
 };
 
 const BROWSE_HREFS: Record<BookableVertical, string> = {
   flight: "/flights",
-  hotel: "/hotels/in",
-  car: "/car-rentals/in",
 };
 
 const VERTICAL_LABELS: Record<BookableVertical, string> = {
   flight: "Flights",
-  hotel: "Hotels",
-  car: "Cars",
 };
 
 const toText = (value: unknown) => {
@@ -104,8 +94,6 @@ const resolveVerticalFromSegments = (segments: string[]): BookableVertical | nul
   if (segments.length < 2) return null;
 
   if (segments[0] === "flights" && segments[1] === "itinerary") return "flight";
-  if (segments[0] === "hotels" && segments[1] === "stay") return "hotel";
-  if (segments[0] === "cars" && segments[1] === "rental") return "car";
   return null;
 };
 
@@ -251,12 +239,6 @@ const buildVerticalPath = (vertical: BookableVertical, input: string | { invento
 export const buildFlightEntityHref = (input: string | { inventoryId: string }) =>
   buildVerticalPath("flight", input);
 
-export const buildHotelEntityHref = (input: string | { inventoryId: string }) =>
-  buildVerticalPath("hotel", input);
-
-export const buildCarEntityHref = (input: string | { inventoryId: string }) =>
-  buildVerticalPath("car", input);
-
 export const parseBookableEntityRoute = (input: string | URL): ParsedBookableEntityRoute => {
   const pathname = toPathname(input).replace(/\/+$/, "") || "/";
   const segments = pathname.split("/").filter(Boolean);
@@ -265,7 +247,7 @@ export const parseBookableEntityRoute = (input: string | URL): ParsedBookableEnt
   if (!vertical) {
     throw buildRouteError(
       "INVALID_ROUTE_PREFIX",
-      "Canonical entity routes must begin with /flights/itinerary, /hotels/stay, or /cars/rental.",
+      "Canonical entity routes must begin with /flights/itinerary.",
       {
         field: "route",
         value: pathname,

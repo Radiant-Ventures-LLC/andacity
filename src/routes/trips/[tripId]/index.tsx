@@ -168,7 +168,7 @@ export const head: DocumentHead = ({ resolveValue, url }) => {
     const title = `${data.trip.summary.name} · ${data.trip.summary.reference} | Andacity`;
     const description = data.trip.isEmpty
       ? `View persisted trip ${data.trip.summary.reference} and its empty saved itinerary state in Andacity.`
-      : `View persisted trip ${data.trip.summary.reference} with grouped saved flights, hotels, and cars in Andacity.`;
+      : `View persisted trip ${data.trip.summary.reference} and its saved flights in Andacity.`;
 
     return {
       title,

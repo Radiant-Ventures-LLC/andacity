@@ -4,20 +4,8 @@ import type {
   FlightProviderMetadata,
   FlightSegmentSummary,
 } from "~/types/flights/provider";
-import type {
-  HotelPropertySummary,
-  HotelPolicySummary,
-  HotelPriceSummary,
-  HotelProviderMetadata,
-  HotelRoomSummary,
-} from "~/types/hotels/provider";
-import type {
-  CarPolicySummary,
-  CarPriceSummary,
-  CarProviderMetadata,
-} from "~/types/car-rentals/provider";
 
-export const BOOKABLE_VERTICALS = ["flight", "hotel", "car"] as const;
+export const BOOKABLE_VERTICALS = ["flight"] as const;
 export type BookableVertical = (typeof BOOKABLE_VERTICALS)[number];
 
 export const BOOKABLE_ENTITY_SOURCES = [
@@ -72,54 +60,6 @@ export type FlightBookableEntityPayload = {
   providerMetadata?: FlightProviderMetadata | null;
 };
 
-export type HotelBookableEntityPayload = {
-  source: BookableEntitySource;
-  priceSource: BookablePriceSource;
-  providerInventoryId: number | null;
-  hotelSlug: string | null;
-  providerOfferId?: string | null;
-  ratePlanId?: string | null;
-  ratePlan?: string | null;
-  boardType?: string | null;
-  cancellationPolicy?: string | null;
-  policy?: HotelPolicySummary | null;
-  priceSummary?: HotelPriceSummary | null;
-  propertySummary?: HotelPropertySummary | null;
-  roomSummary?: HotelRoomSummary | null;
-  inclusions?: string[] | null;
-  providerMetadata?: HotelProviderMetadata | null;
-  assumedStayDates?: boolean;
-  assumedOccupancy?: boolean;
-};
-
-export type CarBookableEntityPayload = {
-  source: BookableEntitySource;
-  priceSource: BookablePriceSource;
-  providerInventoryId: number | null;
-  pickupLocationName?: string | null;
-  dropoffLocationName?: string | null;
-  pickupLocationType?: string | null;
-  dropoffLocationType?: string | null;
-  pickupAddressLine?: string | null;
-  dropoffAddressLine?: string | null;
-  transmissionType?: string | null;
-  seatingCapacity?: number | null;
-  luggageCapacity?: string | null;
-  doors?: number | null;
-  airConditioning?: boolean | null;
-  fuelPolicy?: string | null;
-  mileagePolicy?: string | null;
-  ratePlanCode?: string | null;
-  ratePlan?: string | null;
-  policy?: CarPolicySummary | null;
-  priceSummary?: CarPriceSummary | null;
-  inclusions?: string[] | null;
-  badges?: string[] | null;
-  features?: string[] | null;
-  providerMetadata?: CarProviderMetadata | null;
-  assumedRentalWindow?: boolean;
-};
-
 export type FlightBookableEntity = BookableEntityBase<
   "flight",
   {
@@ -132,30 +72,4 @@ export type FlightBookableEntity = BookableEntityBase<
   FlightBookableEntityPayload
 >;
 
-export type HotelBookableEntity = BookableEntityBase<
-  "hotel",
-  {
-    hotelId: string | null;
-    checkInDate: string | null;
-    checkOutDate: string | null;
-    roomType: string | null;
-    occupancy: number | null;
-  },
-  HotelBookableEntityPayload
->;
-
-export type CarBookableEntity = BookableEntityBase<
-  "car",
-  {
-    providerLocationId: string | null;
-    pickupDateTime: string | null;
-    dropoffDateTime: string | null;
-    vehicleClass: string | null;
-  },
-  CarBookableEntityPayload
->;
-
-export type BookableEntity =
-  | FlightBookableEntity
-  | HotelBookableEntity
-  | CarBookableEntity;
+export type BookableEntity = FlightBookableEntity;

@@ -10,18 +10,6 @@ export const TRIP_HANDOFF_ITEMS: {
   href: string;
 }[] = [
   {
-    title: "Add a hotel",
-    body: "Hotels near your destination, with transparent total prices and cancellation terms.",
-    cta: "Browse hotels",
-    href: "/hotels",
-  },
-  {
-    title: "Add a car",
-    body: "Pick up a rental at the destination airport and keep the whole trip in one place.",
-    cta: "Browse car rentals",
-    href: "/car-rentals",
-  },
-  {
     title: "Plan what to do",
     body: "Explore destination ideas and plan what's next after you land.",
     cta: "Explore destinations",

@@ -1,6 +1,6 @@
-# 🪐 Andacity Travel — 🏨 + ✈️ + 🚗
+# 🪐 Andacity Travel — ✈️
 
-Welcome to the development space for [andacity.com](https://andacity.com), an experience-driven travel booking and discovery-first travel planning site offering search modes for destinations, hotels, flights, and car rentals.
+Welcome to the development space for [andacity.com](https://andacity.com), a flight booking site with destination discovery, trip planning, and checkout.
 
 ## Release Info
 

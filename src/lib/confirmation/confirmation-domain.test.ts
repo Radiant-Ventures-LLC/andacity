@@ -32,21 +32,20 @@ const buildCheckoutSession = (
     items: [
       {
         tripItemId: 101,
-        itemType: "hotel",
-        vertical: "hotel",
+        itemType: "flight",
+        vertical: "flight",
         entityId: 801,
         bookableEntityId: 801,
         inventory: {
-          inventoryId: "hotel:ace-palm",
+          inventoryId: "flight:aus-dal",
           providerInventoryId: 801,
-          hotelAvailabilitySnapshotId: 91,
           availability: null,
           bookableEntity: {
-            inventoryId: "hotel:ace-palm",
-            vertical: "hotel",
-            provider: "hotelbeds",
-            title: "Ace Palm Hotel",
-            subtitle: "Deluxe king room",
+            inventoryId: "flight:aus-dal",
+            vertical: "flight",
+            provider: "duffel",
+            title: "Austin to Dallas",
+            subtitle: "SkyJet 118",
             imageUrl: null,
             href: null,
             snapshotTimestamp: "2026-03-18T16:00:00.000Z",
@@ -55,58 +54,46 @@ const buildCheckoutSession = (
               currency: "USD",
             },
             bookingContext: {
-              hotelId: "ace-palm",
-              checkInDate: "2026-04-10",
-              checkOutDate: "2026-04-14",
-              roomType: "Deluxe king room",
-              occupancy: 2,
+              carrier: "SkyJet",
+              flightNumber: "118",
+              origin: "AUS",
+              destination: "DAL",
+              departDate: "2026-04-10",
             },
             payload: {
               source: "trip_item",
               priceSource: "snapshot",
               providerInventoryId: 801,
-              hotelSlug: "ace-palm",
-              propertySummary: {
-                brandName: null,
-                propertyType: "hotel",
-                cityName: "Austin",
-                neighborhood: "South Congress",
-                addressLine: "123 Congress Ave",
-                stars: 4,
-                rating: 4.7,
-                reviewCount: 1240,
-                checkInTime: null,
-                checkOutTime: null,
-                summary: null,
-                amenities: [],
-                notes: [],
-              },
-              roomSummary: {
-                roomName: "Deluxe king room",
-                beds: "1 king bed",
-                sizeSqft: 320,
-                sleeps: 2,
-                features: [],
-                badges: [],
-              },
-              priceSummary: {
-                nightlyBaseCents: 5000,
-                totalBaseCents: 20000,
-                taxesCents: 3000,
-                mandatoryFeesCents: 2000,
-                totalPriceCents: 25000,
-                nights: 4,
-              },
+              cabinClass: "economy",
+              fareCode: "main",
+              departureAt: "2026-04-10T13:00:00.000Z",
+              arrivalAt: "2026-04-10T14:05:00.000Z",
+              itineraryType: "one-way",
+              segments: [
+                {
+                  segmentOrder: 1,
+                  marketingCarrier: "SkyJet",
+                  marketingCarrierCode: "SJ",
+                  operatingCarrier: "SkyJet",
+                  operatingCarrierCode: "SJ",
+                  flightNumber: "118",
+                  originCode: "AUS",
+                  destinationCode: "DAL",
+                  departureAt: "2026-04-10T13:00:00.000Z",
+                  arrivalAt: "2026-04-10T14:05:00.000Z",
+                  durationMinutes: 65,
+                },
+              ],
             },
           },
-          providerMetadata: { provider: "hotelbeds" },
+          providerMetadata: { provider: "duffel" },
         },
-        title: "Ace Palm Hotel",
-        subtitle: "Deluxe king room",
+        title: "Austin to Dallas",
+        subtitle: "SkyJet 118",
         imageUrl: null,
-        meta: ["4 nights", "2 guests"],
+        meta: ["Economy"],
         startDate: "2026-04-10",
-        endDate: "2026-04-14",
+        endDate: "2026-04-10",
         snapshotTimestamp: "2026-03-18T16:00:00.000Z",
         pricing: {
           currencyCode: "USD",
@@ -125,7 +112,6 @@ const buildCheckoutSession = (
         inventory: {
           inventoryId: "flight:dal-den",
           providerInventoryId: 901,
-          hotelAvailabilitySnapshotId: null,
           availability: null,
           bookableEntity: {
             inventoryId: "flight:dal-den",
@@ -228,7 +214,7 @@ const buildPaymentSession = (
       items: [
         {
           tripItemId: 101,
-          inventoryId: "hotel:ace-palm",
+          inventoryId: "flight:aus-dal",
           totalAmountCents: 25000,
           currency: "USD",
         },
@@ -271,16 +257,16 @@ const buildBookingRun = (
     summary: null,
     itemExecutions: [
       {
-        id: "bix_hotel",
+        id: "bix_outbound",
         bookingRunId: "brn_test",
-        checkoutItemKey: "trip-item:101:hotel:ace-palm",
+        checkoutItemKey: "trip-item:101:flight:aus-dal",
         tripItemId: 101,
-        title: "Ace Palm Hotel",
-        vertical: "hotel",
-        provider: "hotelbeds",
+        title: "Austin to Dallas",
+        vertical: "flight",
+        provider: "duffel",
         status: "succeeded",
-        providerBookingReference: "HB-123",
-        providerConfirmationCode: "ACEPALM",
+        providerBookingReference: "DF-123",
+        providerConfirmationCode: "SKY118",
         requestSnapshotJson: null,
         responseSnapshotJson: null,
         errorCode: null,
@@ -291,7 +277,7 @@ const buildBookingRun = (
         updatedAt: "2026-03-18T16:12:00.000Z",
       },
       {
-        id: "bix_flight",
+        id: "bix_onward",
         bookingRunId: "brn_test",
         checkoutItemKey: "trip-item:202:flight:dal-den",
         tripItemId: 202,
@@ -330,7 +316,8 @@ test("maps a partial booking run into a durable confirmation payload", () => {
   assert.equal(mapped.confirmation.currency, "USD");
   assert.equal(mapped.items.length, 2);
   assert.equal(mapped.items[0]?.status, "confirmed");
-  assert.equal(mapped.items[0]?.providerConfirmationCode, "ACEPALM");
+  assert.equal(mapped.items[0]?.providerConfirmationCode, "SKY118");
+  assert.equal(mapped.items[0]?.locationSummary, "AUS to DAL");
   assert.equal(mapped.items[1]?.status, "failed");
   assert.equal(mapped.items[1]?.locationSummary, "DAL to DEN");
   assert.equal(mapped.confirmation.summaryJson?.confirmedItemCount, 1);
@@ -390,12 +377,40 @@ test("builds a user-facing confirmation page model from persisted confirmation d
   assert.equal(model.tripReference, "TRIP-000042");
   assert.equal(model.header.title, "Your trip is partially confirmed");
   assert.equal(model.summary.totalPaidLabel, "$430.00");
-  assert.equal(model.summary.tripSummary, "1 flight · 1 hotel");
+  assert.equal(model.summary.tripSummary, "2 flights");
   assert.equal(model.statusNotice?.title, "Some bookings were not confirmed");
   assert.equal(model.items[0]?.statusLabel, "Confirmed");
-  assert.equal(model.items[0]?.bookingReference, "HB-123");
+  assert.equal(model.items[0]?.verticalLabel, "Flight");
+  assert.equal(model.items[0]?.bookingReference, "DF-123");
   assert.equal(model.items[1]?.statusLabel, "Failed");
   assert.equal(model.references[0]?.references[0]?.label, "Confirmation code");
+});
+
+test("renders a stored confirmation that still holds an item from a retired vertical", () => {
+  const confirmation = mapBookingRunToConfirmation({
+    bookingRun: buildBookingRun(),
+    checkoutSession: buildCheckoutSession(),
+    paymentSession: buildPaymentSession(),
+    publicRef: "CNF-ABCDE-23456",
+    now: "2026-03-18T16:15:00.000Z",
+  }).confirmation;
+  const [storedBefore, flight] = confirmation.items;
+
+  const model = getConfirmationPageModel({
+    ...confirmation,
+    items: [
+      {
+        ...storedBefore!,
+        vertical: "retired" as typeof flight.vertical,
+        title: "Booked before the flights-only cut",
+      },
+      flight!,
+    ],
+  });
+
+  assert.equal(model.items.length, 2);
+  assert.equal(model.items[0]?.title, "Booked before the flights-only cut");
+  assert.equal(model.summary.tripSummary, "1 flight");
 });
 
 test("rejects confirmation page models without persisted items", () => {

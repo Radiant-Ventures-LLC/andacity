@@ -2,12 +2,7 @@ import { component$ } from "@builder.io/qwik";
 import type { TravelerRole, TravelerType } from "~/types/travelers";
 
 const TRAVELER_TYPE_OPTIONS: TravelerType[] = ["adult", "child", "infant"];
-const TRAVELER_ROLE_OPTIONS: TravelerRole[] = [
-  "passenger",
-  "guest",
-  "driver",
-  "primary_contact",
-];
+const TRAVELER_ROLE_OPTIONS: TravelerRole[] = ["passenger", "primary_contact"];
 
 export const CheckoutTravelerForm = component$(() => {
   return (
@@ -120,16 +115,6 @@ export const CheckoutTravelerForm = component$(() => {
           <input
             name="documentExpiryDate"
             type="date"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm text-[color:var(--color-text-strong)]"
-          />
-        </label>
-        <label class="text-xs font-medium uppercase tracking-[0.08em] text-[color:var(--color-text-muted)]">
-          Driver age
-          <input
-            name="driverAge"
-            type="number"
-            min={16}
-            max={100}
             class="mt-1 w-full rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm text-[color:var(--color-text-strong)]"
           />
         </label>

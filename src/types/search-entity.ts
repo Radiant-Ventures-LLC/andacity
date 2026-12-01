@@ -4,20 +4,8 @@ import type {
   FlightProviderMetadata,
   FlightSegmentSummary,
 } from "~/types/flights/provider";
-import type {
-  HotelPropertySummary,
-  HotelPolicySummary,
-  HotelPriceSummary,
-  HotelProviderMetadata,
-  HotelRoomSummary,
-} from "~/types/hotels/provider";
-import type {
-  CarPolicySummary,
-  CarPriceSummary,
-  CarProviderMetadata,
-} from "~/types/car-rentals/provider";
 
-export type SearchVertical = "flight" | "hotel" | "car";
+export type SearchVertical = "flight";
 
 export type SearchEntityPrice = {
   amountCents: number | null;
@@ -40,59 +28,6 @@ export type FlightSearchEntityPayload = {
   policy?: FlightPolicySummary | null;
   segments?: FlightSegmentSummary[] | null;
   providerMetadata?: FlightProviderMetadata | null;
-};
-
-export type HotelSearchEntityPayload = {
-  providerInventoryId: number | null;
-  hotelId: string;
-  hotelSlug: string | null;
-  checkInDate: string | null;
-  checkOutDate: string | null;
-  roomType: string | null;
-  occupancy: number | null;
-  providerOfferId?: string | null;
-  ratePlanId?: string | null;
-  ratePlan?: string | null;
-  boardType?: string | null;
-  cancellationPolicy?: string | null;
-  policy?: HotelPolicySummary | null;
-  priceSummary?: HotelPriceSummary | null;
-  propertySummary?: HotelPropertySummary | null;
-  roomSummary?: HotelRoomSummary | null;
-  inclusions?: string[] | null;
-  providerMetadata?: HotelProviderMetadata | null;
-  assumedStayDates?: boolean;
-  assumedOccupancy?: boolean;
-};
-
-export type CarSearchEntityPayload = {
-  providerInventoryId: number | null;
-  providerLocationId: string | null;
-  pickupDateTime: string | null;
-  dropoffDateTime: string | null;
-  vehicleClass: string | null;
-  pickupLocationName?: string | null;
-  dropoffLocationName?: string | null;
-  pickupLocationType?: string | null;
-  dropoffLocationType?: string | null;
-  pickupAddressLine?: string | null;
-  dropoffAddressLine?: string | null;
-  transmissionType?: string | null;
-  seatingCapacity?: number | null;
-  luggageCapacity?: string | null;
-  doors?: number | null;
-  airConditioning?: boolean | null;
-  fuelPolicy?: string | null;
-  mileagePolicy?: string | null;
-  ratePlanCode?: string | null;
-  ratePlan?: string | null;
-  policy?: CarPolicySummary | null;
-  priceSummary?: CarPriceSummary | null;
-  inclusions?: string[] | null;
-  badges?: string[] | null;
-  features?: string[] | null;
-  providerMetadata?: CarProviderMetadata | null;
-  assumedRentalWindow?: boolean;
 };
 
 export type SearchEntityBase<
@@ -128,52 +63,6 @@ export type FlightSearchEntity<
   };
 };
 
-export type HotelSearchEntity<
-  TPayload extends Record<string, unknown> = HotelSearchEntityPayload,
-> = SearchEntityBase<"hotel", TPayload> & {
-  stay: {
-    checkInDate: string | null;
-    checkOutDate: string | null;
-    occupancy: number | null;
-  };
-  metadata: {
-    hotelId?: string | null;
-    roomType?: string | null;
-    stars?: number | null;
-    rating?: number | null;
-    reviewCount?: number | null;
-    neighborhood?: string | null;
-    cityName?: string | null;
-    ratePlan?: string | null;
-    boardType?: string | null;
-    cancellationPolicy?: string | null;
-  };
-};
-
-export type CarSearchEntity<
-  TPayload extends Record<string, unknown> = CarSearchEntityPayload,
-> = SearchEntityBase<"car", TPayload> & {
-  rental: {
-    pickupDateTime: string | null;
-    dropoffDateTime: string | null;
-  };
-  metadata: {
-    providerLocationId?: string | null;
-    vehicleClass?: string | null;
-    transmission?: string | null;
-    seats?: number | null;
-    pickupArea?: string | null;
-    dropoffArea?: string | null;
-    luggageCapacity?: string | null;
-    doors?: number | null;
-    pickupLocationType?: string | null;
-    dropoffLocationType?: string | null;
-  };
-};
-
 export type SearchEntity<
   TPayload extends Record<string, unknown> = Record<string, unknown>,
-> =
-  | FlightSearchEntity<TPayload>
-  | HotelSearchEntity<TPayload>
-  | CarSearchEntity<TPayload>;
+> = FlightSearchEntity<TPayload>;

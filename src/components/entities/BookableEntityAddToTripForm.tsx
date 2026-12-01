@@ -64,12 +64,7 @@ export const BookableEntityAddToTripForm = component$(
     const preferredTripId = parseAddToTripContextTripId(
       location.url.searchParams.get("trip"),
     );
-    const telemetryVertical =
-      props.vertical === "flight"
-        ? "flights"
-        : props.vertical === "hotel"
-          ? "hotels"
-          : "cars";
+    const telemetryVertical = "flights";
     const open = useSignal(false);
     const loading = useSignal(false);
     const saving = useSignal(false);

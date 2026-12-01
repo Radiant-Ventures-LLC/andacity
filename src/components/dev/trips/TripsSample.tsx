@@ -5,7 +5,7 @@
  * Not production — preview only at /dev/ui-trips.
  *
  * Design thesis:
- *   "Your whole trip, organized at a glance."
+ *   "Your trip, organized at a glance."
  *
  * Design direction:
  * - Clean two-panel app layout: trip list sidebar + active trip main area
@@ -35,8 +35,8 @@ const FONT_BODY = "'Poppins',var(--system-font-family)"
 // ─── static data ─────────────────────────────────────────────────────────────
 
 const SAMPLE_TRIPS = [
-  { id: 1, name: 'Miami Getaway', itemCount: 3, estimate: '$1,482', active: true },
-  { id: 2, name: 'West Coast Loop', itemCount: 5, estimate: '$3,240', active: false },
+  { id: 1, name: 'Miami Getaway', itemCount: 2, estimate: '$624', active: true },
+  { id: 2, name: 'West Coast Loop', itemCount: 5, estimate: '$1,240', active: false },
 ]
 
 const ACTIVE_TRIP = {
@@ -46,9 +46,9 @@ const ACTIVE_TRIP = {
   status: 'Planning',
   dateRange: 'Jul 12 – Jul 18, 2026',
   cities: 'Miami, FL',
-  itemCount: 3,
-  snapshotTotal: '$1,482',
-  liveTotal: '$1,510',
+  itemCount: 2,
+  snapshotTotal: '$624',
+  liveTotal: '$652',
   revalidationStatus: 'price_changes_present' as const,
   revalidationSummary: 'Live price differs from snapshot on 1 item',
   driftSummary: '+$28 since snapshot',
@@ -76,24 +76,6 @@ const SAMPLE_DAYS = [
         timeEyebrow: 'Departs',
         timePrimary: '8:15 AM',
         timeSecondary: 'Arrives 11:40 AM',
-        spanBadge: null,
-      },
-      {
-        id: 102,
-        type: 'Hotel',
-        title: 'Bayside Suites Miami',
-        subtitle: 'South Beach · Standard King · 6 nights',
-        route: '1 Collins Ave, Miami Beach, FL',
-        schedule: 'Check-in Jul 12 · Check-out Jul 18 · 6 nights',
-        snapshotPrice: '$870',
-        livePrice: '$898',
-        priceDrift: 'up' as const,
-        revalidation: 'price_changed' as const,
-        locked: false,
-        timeEyebrow: 'Check-in',
-        timePrimary: '3:00 PM',
-        timeSecondary: null,
-        spanBadge: '6 nights',
       },
     ],
   },
@@ -104,21 +86,20 @@ const SAMPLE_DAYS = [
     shortLabel: 'Jul 18',
     items: [
       {
-        id: 103,
-        type: 'Car',
-        title: 'Economy Car Rental',
-        subtitle: 'Hertz · Toyota Corolla or similar · 2 days',
-        route: 'Pick up at MIA Airport',
-        schedule: 'Pick up Jul 18 · Return Jul 20',
-        snapshotPrice: '$300',
-        livePrice: '$300',
-        priceDrift: 'none' as const,
-        revalidation: 'valid' as const,
+        id: 102,
+        type: 'Flight',
+        title: 'MIA → JFK',
+        subtitle: 'American Airlines AA 1187 · Economy',
+        route: 'Miami MIA → New York JFK',
+        schedule: 'Departs 5:05 PM · Arrives 8:10 PM · 3h 05m',
+        snapshotPrice: '$312',
+        livePrice: '$340',
+        priceDrift: 'up' as const,
+        revalidation: 'price_changed' as const,
         locked: false,
-        timeEyebrow: 'Pick up',
-        timePrimary: '12:30 PM',
-        timeSecondary: 'Return Jul 20',
-        spanBadge: '2 days',
+        timeEyebrow: 'Departs',
+        timePrimary: '5:05 PM',
+        timeSecondary: 'Arrives 8:10 PM',
       },
     ],
   },
@@ -393,20 +374,6 @@ export const TripsSample = component$(() => {
                 >
                   + Flights
                 </a>
-                <a
-                  href="/hotels"
-                  class="rounded-[var(--ui-radius-sm)] px-4 py-2 text-sm font-medium transition hover:opacity-90 focus:outline-none focus-visible:ring-2"
-                  style="background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border)"
-                >
-                  + Hotels
-                </a>
-                <a
-                  href="/car-rentals"
-                  class="rounded-[var(--ui-radius-sm)] px-4 py-2 text-sm font-medium transition hover:opacity-90 focus:outline-none focus-visible:ring-2"
-                  style="background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border)"
-                >
-                  + Cars
-                </a>
                 <button
                   type="button"
                   class="ml-auto rounded-[var(--ui-radius-sm)] px-3 py-2 text-[11px] font-medium transition hover:opacity-90 focus:outline-none focus-visible:ring-2"
@@ -574,14 +541,6 @@ export const TripsSample = component$(() => {
                                 style="color:var(--ui-text-muted)"
                               >
                                 {item.timeSecondary}
-                              </p>
-                            )}
-                            {item.spanBadge && (
-                              <p
-                                class="mt-3 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-                                style="background:var(--ui-accent-soft);color:var(--ui-secondary)"
-                              >
-                                {item.spanBadge}
                               </p>
                             )}
                           </div>

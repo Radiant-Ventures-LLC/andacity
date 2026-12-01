@@ -29,7 +29,6 @@ export const mapSavedTravelerProfileRow = (
     issuingCountry: row.issuingCountry,
     knownTravelerNumber: row.knownTravelerNumber,
     redressNumber: row.redressNumber,
-    driverAge: row.driverAge,
     label: row.label,
     isDefault: row.isDefault,
     createdAt: normalizeTimestamp(row.createdAt),

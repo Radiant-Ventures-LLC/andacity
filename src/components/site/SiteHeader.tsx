@@ -2,7 +2,7 @@
  * Global site header.
  *
  * CLAUDE-UI-004: production promotion of the approved CLAUDE-UI-003 shell
- * sample. Sticky, condenses on scroll, flat top-level vertical nav (no hover
+ * sample. Sticky, condenses on scroll, flat top-level nav (no hover
  * mega-menu), a persistent search affordance that links into the existing
  * canonical search entry point, the new visitor-facing ThemeController, and
  * an accessible mobile navigation sheet. Built on the `--ui-*` token system.
@@ -123,7 +123,7 @@ export const SiteHeader = component$(() => {
             aria-label={SEARCH_LABEL}
           >
             <SearchIcon />
-            <span>Search flights, hotels, cars</span>
+            <span>Search flights</span>
           </a>
 
           {/* Compact search affordance for tablet widths */}
@@ -168,7 +168,7 @@ export const SiteHeader = component$(() => {
           aria-label={SEARCH_LABEL}
         >
           <SearchIcon />
-          Where to? Search flights, hotels, cars
+          Where to? Search flights
         </a>
       </div>
 

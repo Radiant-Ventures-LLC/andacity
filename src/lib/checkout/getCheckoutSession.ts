@@ -68,7 +68,6 @@ const CHECKOUT_SCHEMA_IDENTIFIERS = [
   'traveler_type',
   'traveler_role',
   'traveler_document_type',
-  'driver_age',
   'document_number',
   'saved_traveler_profiles',
   'saved_traveler_profile_status',
@@ -163,7 +162,7 @@ const normalizePricingSnapshot = (value: unknown): CheckoutPricingSnapshot => {
 const normalizeCheckoutItemSnapshot = (value: unknown): CheckoutItemSnapshot | null => {
   const input = isRecord(value) ? value : {}
   const itemType = toNullableText(input.itemType)
-  if (itemType !== 'flight' && itemType !== 'hotel' && itemType !== 'car') {
+  if (itemType !== 'flight') {
     return null
   }
 
@@ -180,9 +179,6 @@ const normalizeCheckoutItemSnapshot = (value: unknown): CheckoutItemSnapshot | n
     inventory: {
       inventoryId,
       providerInventoryId: toPositiveInteger(inventory.providerInventoryId),
-      hotelAvailabilitySnapshotId: toPositiveInteger(
-        inventory.hotelAvailabilitySnapshotId,
-      ),
       availability: (inventory.availability || null) as CheckoutItemSnapshot['inventory']['availability'],
       bookableEntity: (inventory.bookableEntity || null) as CheckoutItemSnapshot['inventory']['bookableEntity'],
       providerMetadata: isRecord(inventory.providerMetadata)
@@ -228,7 +224,7 @@ const normalizeCheckoutItemRevalidationResult = (
           inventory: input.currentInventory,
         })?.inventory || null
   const itemType = toNullableText(input.itemType)
-  if (itemType !== 'flight' && itemType !== 'hotel' && itemType !== 'car') {
+  if (itemType !== 'flight') {
     return null
   }
 

@@ -7,7 +7,7 @@ import { sendApiServerError, sendJson } from '~/lib/server/api-response'
 
 const parseItemType = (value: unknown): InventoryRevalidationItemType | null => {
   const itemType = String(value || '').trim().toLowerCase()
-  if (itemType === 'hotel' || itemType === 'car' || itemType === 'flight') {
+  if (itemType === 'flight') {
     return itemType
   }
   return null

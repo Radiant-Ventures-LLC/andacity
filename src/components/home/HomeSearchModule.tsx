@@ -2,31 +2,28 @@
  * CLAUDE-UI-006 — Home page implementation: production search module.
  *
  * Promoted from the CLAUDE-UI-005 sample's HomeSearchModule, with the
- * placeholder fields replaced by the real canonical search flow: Flights,
- * Hotels, and Cars each project the existing FlightsSearchCard /
- * HotelSearchCard / CarRentalSearchCard with `surface="plain"` and
+ * placeholder fields replaced by the real canonical search flow: Flights
+ * projects the existing FlightsSearchCard with `surface="plain"` and
  * `submitBehavior="canonical-route"` — the exact contract the legacy
  * GlobalSearchEntry used, so submission behavior is proven and unchanged.
  * Destinations is a real discovery intent: selecting a vibe routes into the
  * existing /explore?theme=<key> filter (see src/routes/explore/index.tsx).
  *
  * Visual chrome (tab strip, panel) is built on `--ui-*`; the embedded search
- * cards still render with the legacy `--color-*` token system, exactly as
- * they do today on /flights, /hotels, and /car-rentals — those forms are
- * shared across multiple live booking flows and are out of scope for a
- * home-page-only task. See HOME_PAGE_IMPLEMENTATION.md "Deferred work".
+ * card still renders with the legacy `--color-*` token system, exactly as
+ * it does today on /flights — that form is shared with the live booking
+ * flow and is out of scope for a home-page-only task. See
+ * HOME_PAGE_IMPLEMENTATION.md "Deferred work".
  *
  * `id="global-search-entry"` is preserved so the header's existing
  * `/#global-search-entry` search affordance (desktop pill, mobile row,
  * mobile sheet "Start a search") keeps landing on this module unchanged.
  */
 import { component$, useSignal } from "@builder.io/qwik";
-import { CarRentalSearchCard } from "~/components/car-rentals/CarRentalSearchCard";
 import { FlightsSearchCard } from "~/components/flights/search/FlightsSearchCard";
-import { HotelSearchCard } from "~/components/hotels/search/HotelSearchCard";
 import { HOME_DESTINATION_VIBES } from "~/components/home/homeContent";
 
-type HomeSearchVerticalId = "flights" | "hotels" | "cars" | "destinations";
+type HomeSearchVerticalId = "flights" | "destinations";
 
 const TABS: { id: HomeSearchVerticalId; label: string; summary: string }[] = [
   {
@@ -35,21 +32,9 @@ const TABS: { id: HomeSearchVerticalId; label: string; summary: string }[] = [
     summary: "Route-first planning with canonical departure and return dates.",
   },
   {
-    id: "hotels",
-    label: "Hotels",
-    summary:
-      "Stay-first search with destination, check-in, check-out, and guests.",
-  },
-  {
-    id: "cars",
-    label: "Cars",
-    summary: "Pickup-first search using normalized locations and rental dates.",
-  },
-  {
     id: "destinations",
     label: "Destinations",
-    summary:
-      "Not sure yet? Start from a mood, then branch into flights, stays, and cars.",
+    summary: "Not sure yet? Start from a mood, then search flights.",
   },
 ];
 
@@ -117,7 +102,7 @@ export const HomeSearchModule = component$(
         style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius-lg);box-shadow:var(--ui-shadow-panel)"
       >
         <div class="p-3 md:p-4">
-          {/* Vertical tabs */}
+          {/* Search tabs */}
           <div
             role="tablist"
             aria-label="Search type"
@@ -165,17 +150,6 @@ export const HomeSearchModule = component$(
                   surface="plain"
                   submitBehavior="canonical-route"
                   autoResolveOriginLocation={true}
-                />
-              ) : tab.id === "hotels" ? (
-                <HotelSearchCard
-                  surface="plain"
-                  submitBehavior="canonical-route"
-                />
-              ) : tab.id === "cars" ? (
-                <CarRentalSearchCard
-                  variant="hero"
-                  surface="plain"
-                  submitBehavior="canonical-route"
                 />
               ) : (
                 <DestinationsPanel />

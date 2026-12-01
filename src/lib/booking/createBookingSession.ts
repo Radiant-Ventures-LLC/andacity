@@ -48,9 +48,7 @@ const normalizeTimestamp = (value: Date | string | null | undefined) => {
 
 const readTripItemProviderInventoryId = (tripItem: TripItem | null | undefined) => {
   if (!tripItem) return null
-  if (tripItem.itemType === 'hotel') return tripItem.hotelId
-  if (tripItem.itemType === 'flight') return tripItem.flightItineraryId
-  return tripItem.carInventoryId
+  return tripItem.flightItineraryId
 }
 
 const buildSnapshotPriceFromTripItem = (tripItem: TripItem): PriceQuote | null => {

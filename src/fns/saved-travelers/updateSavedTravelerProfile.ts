@@ -19,7 +19,6 @@ import {
   toNullableDate,
   toNullableEmail,
   toNullablePhone,
-  toNullablePositiveInteger,
   toNullableText,
 } from "~/fns/travelers/shared";
 
@@ -101,9 +100,6 @@ export const updateSavedTravelerProfile = async (input: {
     redressNumber: hasOwn(input.profile, "redressNumber")
       ? toNullableText(input.profile.redressNumber)
       : existing.redressNumber,
-    driverAge: hasOwn(input.profile, "driverAge")
-      ? toNullablePositiveInteger(input.profile.driverAge)
-      : existing.driverAge,
     label: hasOwn(input.profile, "label")
       ? toNullableText(input.profile.label)
       : existing.label,

@@ -7,25 +7,21 @@
 
 export type SiteNavLink = { label: string; href: string };
 
-/** Primary verticals — flat, top-level, no nested menus. */
+/** Primary navigation — flat, top-level, no nested menus. */
 export const PRIMARY_NAV: SiteNavLink[] = [
   { label: "Flights", href: "/flights" },
-  { label: "Hotels", href: "/hotels" },
-  { label: "Cars", href: "/car-rentals" },
   { label: "Explore", href: "/explore" },
   { label: "Destinations", href: "/destinations" },
 ];
 
 export const SEARCH_HREF = "/#global-search-entry";
-export const SEARCH_LABEL = "Search flights, hotels, and cars";
+export const SEARCH_LABEL = "Search flights";
 
 export const FOOTER_NAV: { title: string; links: SiteNavLink[] }[] = [
   {
     title: "Book",
     links: [
       { label: "Flights", href: "/flights" },
-      { label: "Hotels", href: "/hotels" },
-      { label: "Car rentals", href: "/car-rentals" },
       { label: "My Trips", href: "/my-trips" },
     ],
   },
@@ -34,8 +30,6 @@ export const FOOTER_NAV: { title: string; links: SiteNavLink[] }[] = [
     links: [
       { label: "Explore", href: "/explore" },
       { label: "Destinations", href: "/destinations" },
-      { label: "Hotel city guides", href: "/hotels/in" },
-      { label: "Rental cities", href: "/car-rentals/in" },
     ],
   },
   {
@@ -56,5 +50,4 @@ export const FOOTER_NAV: { title: string; links: SiteNavLink[] }[] = [
 export const FOOTER_TRUST: string[] = [
   "Transparent total pricing",
   "Clear cancellation and fee policies",
-  "Flights, hotels, and cars in one place",
 ];

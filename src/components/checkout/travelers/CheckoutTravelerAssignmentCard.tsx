@@ -22,7 +22,7 @@ export const CheckoutTravelerAssignmentCard = component$(
           traveler.phone != null
         );
       }
-      return traveler.role === requirement.role || traveler.role === "passenger";
+      return traveler.role === "passenger";
     });
 
     return (

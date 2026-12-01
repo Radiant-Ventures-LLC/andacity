@@ -6,8 +6,6 @@ export type TravelerType = (typeof TRAVELER_TYPES)[number];
 
 export const TRAVELER_ROLES = [
   "passenger",
-  "guest",
-  "driver",
   "primary_contact",
 ] as const;
 export type TravelerRole = (typeof TRAVELER_ROLES)[number];
@@ -33,13 +31,10 @@ export const TRAVELER_VALIDATION_ISSUE_CODES = [
   "INVALID_DATE_OF_BIRTH",
   "INVALID_EMAIL",
   "INVALID_PHONE",
-  "MISSING_PRIMARY_GUEST",
-  "MISSING_PRIMARY_DRIVER",
   "PASSENGER_COUNT_MISMATCH",
   "TRAVELER_ASSIGNMENT_MISSING",
   "DOCUMENT_REQUIRED",
   "DOCUMENT_EXPIRED",
-  "DRIVER_AGE_INVALID",
 ] as const;
 export type TravelerValidationIssueCode =
   (typeof TRAVELER_VALIDATION_ISSUE_CODES)[number];
@@ -58,7 +53,6 @@ export const TRAVELER_REQUIRED_FIELD_KEYS = [
   "issuingCountry",
   "knownTravelerNumber",
   "redressNumber",
-  "driverAge",
 ] as const;
 export type TravelerRequiredFieldKey =
   (typeof TRAVELER_REQUIRED_FIELD_KEYS)[number];
@@ -80,7 +74,6 @@ export type TravelerProfile = {
   issuingCountry: string | null;
   knownTravelerNumber: string | null;
   redressNumber: string | null;
-  driverAge: number | null;
 };
 
 export type CheckoutTravelerProfile = TravelerProfile & {
@@ -187,7 +180,6 @@ export type BookingTraveler = {
   issuingCountry: string | null;
   knownTravelerNumber: string | null;
   redressNumber: string | null;
-  driverAge: number | null;
 };
 
 export type MappedCheckoutTravelersForBooking = {

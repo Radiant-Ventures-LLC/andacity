@@ -169,17 +169,6 @@ export const SavedTravelerForm = component$(
               class="mt-1 w-full rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm text-[color:var(--color-text-strong)]"
             />
           </label>
-          <label class="text-xs font-medium uppercase tracking-[0.08em] text-[color:var(--color-text-muted)]">
-            Driver age
-            <input
-              name="driverAge"
-              type="number"
-              min={16}
-              max={100}
-              value={traveler?.driverAge ?? ""}
-              class="mt-1 w-full rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-sm text-[color:var(--color-text-strong)]"
-            />
-          </label>
         </div>
 
         <label class="mt-4 flex items-center gap-2 text-sm text-[color:var(--color-text-muted)]">

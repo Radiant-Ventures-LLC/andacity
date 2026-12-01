@@ -2,14 +2,13 @@
  * CLAUDE-UI-005 — Home page sample: one obvious search module.
  *
  * DEV / DESIGN-SAMPLE ONLY (rendered at /dev/ui-home). A single, calm, elevated
- * search surface that anticipates all four verticals (flights, hotels, cars,
- * destinations) with one set of fields per vertical. Built entirely on the
- * `--ui-*` foundation so it re-skins across every palette + light/dark.
+ * search surface for flights and destinations, with one set of fields per
+ * tab. Built entirely on the `--ui-*` foundation so it re-skins across every
+ * palette + light/dark.
  *
  * Boundary: fields are presentational placeholders. In production
- * (CLAUDE-UI-006) each vertical projects the existing canonical search card
- * (FlightsSearchCard / HotelSearchCard / CarRentalSearchCard) and submits via
- * the canonical-route flow — exactly like the current GlobalSearchEntry. The
+ * (CLAUDE-UI-006) the Flights tab projects the existing canonical
+ * FlightsSearchCard and submits via the canonical-route flow. The
  * `id="global-search-entry"` keeps the header's `/#global-search-entry`
  * affordance landing on this module.
  */
@@ -46,7 +45,7 @@ export const HomeSearchModule = component$(
         style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius-lg);box-shadow:var(--ui-shadow-panel)"
       >
         <div class="p-3 md:p-4">
-          {/* Vertical tabs */}
+          {/* Search tabs */}
           <div
             role="tablist"
             aria-label="Search type"

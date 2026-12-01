@@ -14,19 +14,19 @@ const helperModule: typeof import("./loadBookableEntityPage.ts") = await import(
   new URL("./loadBookableEntityPage.ts", import.meta.url).href
 );
 
-const { buildFlightInventoryId, buildHotelInventoryId } = inventoryIdModule;
-const { buildFlightEntityHref, buildHotelEntityHref } = routingModule;
-const { toBookableEntity, toFlightSearchEntity, toHotelSearchEntity } = searchEntityModule;
+const { buildFlightInventoryId } = inventoryIdModule;
+const { buildFlightEntityHref } = routingModule;
+const { toBookableEntity, toFlightSearchEntity } = searchEntityModule;
 const { loadBookableEntityPage } = helperModule;
 
-const buildFlightEntity = () =>
+const buildFlightEntity = (input: { itineraryId?: number; flightNumber?: string } = {}) =>
   toBookableEntity(
     toFlightSearchEntity(
       {
-        itineraryId: 321,
+        itineraryId: input.itineraryId ?? 321,
         airline: "Delta",
         airlineCode: "DL",
-        flightNumber: "123",
+        flightNumber: input.flightNumber ?? "123",
         serviceDate: "2026-04-01",
         origin: "New York (JFK)",
         destination: "Los Angeles (LAX)",
@@ -42,40 +42,6 @@ const buildFlightEntity = () =>
       {
         departDate: "2026-04-01",
         priceAmountCents: 39900,
-        snapshotTimestamp: "2026-03-16T12:00:00.000Z",
-      },
-    ),
-  );
-
-const buildHotelEntity = (input: {
-  roomType: string;
-  providerOfferId: string;
-}) =>
-  toBookableEntity(
-    toHotelSearchEntity(
-      {
-        inventoryId: 555,
-        slug: "ace-hotel",
-        name: "Ace Hotel",
-        neighborhood: "Downtown",
-        stars: 4,
-        rating: 8.7,
-        reviewCount: 412,
-        priceFrom: 249,
-        currency: "USD",
-        image: "/img/hotel.jpg",
-      },
-      {
-        checkInDate: "2026-04-01",
-        checkOutDate: "2026-04-05",
-        occupancy: 2,
-        roomType: input.roomType,
-        providerName: "hotel-test-provider",
-        providerOfferId: input.providerOfferId,
-        ratePlanId: "flex-king",
-        boardType: "breakfast-included",
-        cancellationPolicy: "free-cancellation",
-        priceAmountCents: 99600,
         snapshotTimestamp: "2026-03-16T12:00:00.000Z",
       },
     ),
@@ -212,19 +178,16 @@ test("returns unavailable when the exact canonical entity resolves but inventory
 });
 
 test("returns revalidation_required when live inventory drifts to a different canonical entity", async () => {
-  const requestedEntity = buildHotelEntity({
-    roomType: "king-suite",
-    providerOfferId: "ace-flex-king",
-  });
-  const replacementEntity = buildHotelEntity({
-    roomType: "double-queen",
-    providerOfferId: "ace-flex-queen",
+  const requestedEntity = buildFlightEntity();
+  const replacementEntity = buildFlightEntity({
+    itineraryId: 654,
+    flightNumber: "456",
   });
 
   const result = await loadBookableEntityPage(
     {
-      vertical: "hotel",
-      route: buildHotelEntityHref(requestedEntity),
+      vertical: "flight",
+      route: buildFlightEntityHref(requestedEntity),
     },
     {
       resolveRecord: async () => ({
@@ -243,4 +206,26 @@ test("returns revalidation_required when live inventory drifts to a different ca
   assert.equal(result.status, 409);
   assert.equal(result.requestedInventoryId, requestedEntity.inventoryId);
   assert.equal(result.resolvedInventoryId, replacementEntity.inventoryId);
+  assert.notEqual(requestedEntity.inventoryId, replacementEntity.inventoryId);
+});
+
+test("returns invalid_route for entity routes from retired verticals", async () => {
+  let resolveCalls = 0;
+
+  const result = await loadBookableEntityPage(
+    {
+      vertical: "flight",
+      route: "/hotels/stay/555/2026-04-01/2026-04-05/suite/2",
+    },
+    {
+      resolveRecord: async () => {
+        resolveCalls += 1;
+        return null;
+      },
+    },
+  );
+
+  assert.equal(result.kind, "invalid_route");
+  assert.equal(result.status, 400);
+  assert.equal(resolveCalls, 0);
 });

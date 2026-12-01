@@ -809,7 +809,6 @@ export const saveCheckoutTravelerProfile = async (input: {
     issuingCountry?: string | null;
     knownTravelerNumber?: string | null;
     redressNumber?: string | null;
-    driverAge?: number | string | null;
   };
 }): Promise<CheckoutTravelerActionResult> => {
   const session = await getCheckoutSession(input.checkoutSessionId, {
@@ -1327,9 +1326,7 @@ export const validateCheckoutTravelersAction = async (input: {
         : validationSummary.issues.some(
               (issue) =>
                 issue.code === "PASSENGER_COUNT_MISMATCH" ||
-                issue.code === "TRAVELER_ASSIGNMENT_MISSING" ||
-                issue.code === "MISSING_PRIMARY_GUEST" ||
-                issue.code === "MISSING_PRIMARY_DRIVER",
+                issue.code === "TRAVELER_ASSIGNMENT_MISSING",
             )
           ? "TRAVELER_ASSIGNMENT_MISMATCH"
           : "CHECKOUT_TRAVELERS_INCOMPLETE",

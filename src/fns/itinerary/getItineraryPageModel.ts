@@ -144,11 +144,7 @@ const pluralize = (count: number, singular: string, plural = `${singular}s`) => 
   return `${count} ${count === 1 ? singular : plural}`;
 };
 
-const getVerticalLabel = (value: string) => {
-  if (value === "hotel") return "Hotel";
-  if (value === "car") return "Car rental";
-  return "Flight";
-};
+const getVerticalLabel = () => "Flight";
 
 const mapItemStatus = (item: ItineraryDetail["items"][number]) => {
   const sourceStatus = readSourceConfirmationStatus(item.detailsJson);
@@ -230,8 +226,6 @@ const buildTripDescription = (
 
   const parts = [
     counts.flight ? pluralize(counts.flight, "flight") : null,
-    counts.hotel ? pluralize(counts.hotel, "hotel") : null,
-    counts.car ? pluralize(counts.car, "car rental") : null,
   ].filter((part): part is string => Boolean(part));
 
   return parts.length ? parts.join(" · ") : "Saved itinerary";
@@ -453,7 +447,7 @@ export const getItineraryPageModel = (
 
     return {
       id: item.id,
-      typeLabel: getVerticalLabel(item.vertical),
+      typeLabel: getVerticalLabel(),
       title: item.title,
       subtitle: item.subtitle,
       dateLabel: formatItineraryDateRange(item.startAt, item.endAt),

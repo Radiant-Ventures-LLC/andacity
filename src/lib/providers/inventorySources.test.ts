@@ -4,8 +4,8 @@ import test from 'node:test'
 const sourcesModule = await import('./inventorySources.ts')
 const envModule = await import('~/lib/server/runtime-env.server')
 
-const allSeed = { flight: 'seed', hotel: 'seed', car: 'seed' } as const
-const liveFlights = { flight: 'duffel', hotel: 'seed', car: 'seed' } as const
+const allSeed = { flight: 'seed' } as const
+const liveFlights = { flight: 'duffel' } as const
 
 test('seeded inventory is allowed outside production builds', () => {
   for (const nodeEnv of [undefined, 'development', 'test']) {
@@ -16,14 +16,14 @@ test('seeded inventory is allowed outside production builds', () => {
   }
 })
 
-test('production refuses every seeded vertical unless explicitly allowed', () => {
+test('production refuses seeded flights unless explicitly allowed', () => {
   assert.deepEqual(
     sourcesModule.findBlockedSeedVerticals({
       nodeEnv: 'production',
       allowSeedInventory: undefined,
-      sources: liveFlights,
+      sources: allSeed,
     }),
-    ['hotel', 'car'],
+    ['flight'],
   )
   assert.deepEqual(
     sourcesModule.findBlockedSeedVerticals({
@@ -31,7 +31,7 @@ test('production refuses every seeded vertical unless explicitly allowed', () =>
       allowSeedInventory: 'false',
       sources: allSeed,
     }),
-    ['flight', 'hotel', 'car'],
+    ['flight'],
   )
   assert.deepEqual(
     sourcesModule.findBlockedSeedVerticals({
@@ -41,6 +41,19 @@ test('production refuses every seeded vertical unless explicitly allowed', () =>
     }),
     [],
   )
+})
+
+test('production serves normally once a supplier serves flights', () => {
+  for (const allowSeedInventory of [undefined, 'false', 'true']) {
+    assert.deepEqual(
+      sourcesModule.findBlockedSeedVerticals({
+        nodeEnv: 'production',
+        allowSeedInventory,
+        sources: liveFlights,
+      }),
+      [],
+    )
+  }
 })
 
 test('inventory sources follow the configured flight provider', () => {

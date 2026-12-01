@@ -93,44 +93,6 @@ const parseFlightRoute = (segments: string[]) => {
   });
 };
 
-const parseHotelRoute = (segments: string[]) => {
-  if (segments.length !== 5) {
-    throw createSearchRouteError(
-      "MALFORMED_ROUTE",
-      "Hotel routes must match /hotels/search/{citySlug}/{checkInDate}/{checkOutDate}.",
-      {
-        field: "route",
-      },
-    );
-  }
-
-  return unwrapSearchRequest({
-    type: "hotel",
-    city: segments[2],
-    checkIn: segments[3],
-    checkOut: segments[4],
-  });
-};
-
-const parseCarRoute = (segments: string[]) => {
-  if (segments.length !== 5) {
-    throw createSearchRouteError(
-      "MALFORMED_ROUTE",
-      "Car routes must match /car-rentals/search/{airportCode}/{pickupDate}/{dropoffDate}.",
-      {
-        field: "route",
-      },
-    );
-  }
-
-  return unwrapSearchRequest({
-    type: "car",
-    airport: segments[2],
-    pickupDate: segments[3],
-    dropoffDate: segments[4],
-  });
-};
-
 export class SearchRouteError extends Error {
   code: SearchRequestErrorCode;
   field?: string;
@@ -187,13 +149,6 @@ export const parseSearchRoute = (input: string | URL): SearchRequest => {
   switch (segments[0]) {
     case "flights":
       return parseFlightRoute(segments);
-
-    case "hotels":
-      return parseHotelRoute(segments);
-
-    case "cars":
-    case "car-rentals":
-      return parseCarRoute(segments);
 
     default:
       throw createSearchRouteError(

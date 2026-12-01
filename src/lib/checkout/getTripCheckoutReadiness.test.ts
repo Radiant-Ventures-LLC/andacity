@@ -12,15 +12,15 @@ const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
   return {
     id: 1,
     tripId: 42,
-    itemType: "hotel",
-    inventoryId: "hotel:test",
+    itemType: "flight",
+    inventoryId: "flight:DL:123:2026-04-10:JFK:PHX",
     bookingSessionId: null,
     position: 0,
     locked: false,
-    title: "Ace Palm Hotel",
+    title: "Delta 123",
     subtitle: null,
     startDate: "2026-04-10",
-    endDate: "2026-04-14",
+    endDate: "2026-04-10",
     snapshotPriceCents: 88000,
     snapshotCurrencyCode: "USD",
     snapshotTimestamp: "2026-03-15T18:00:00.000Z",
@@ -55,7 +55,7 @@ const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
     availabilityExpiresAt: "2026-03-16T15:00:00.000Z",
     revalidation: {
       itemId: 1,
-      inventoryId: "hotel:test",
+      inventoryId: "flight:DL:123:2026-04-10:JFK:PHX",
       checkedAt: "2026-03-16T09:00:00.000Z",
       status: "valid",
       message: "Still valid.",
@@ -71,13 +71,9 @@ const buildTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
     imageUrl: null,
     meta: [],
     issues: [],
-    startCityName: "Phoenix",
+    startCityName: "New York",
     endCityName: "Phoenix",
-    liveCarLocationType: null,
-    liveCarLocationName: null,
-    hotelId: 555,
-    flightItineraryId: null,
-    carInventoryId: null,
+    flightItineraryId: 555,
     liveFlightServiceDate: null,
     liveFlightDepartureAt: null,
     liveFlightArrivalAt: null,
@@ -153,11 +149,6 @@ const buildTripDetails = (items: TripItem[]): TripDetails => {
       },
       issues: [],
     },
-    bundling: {
-      generatedAt: "2026-03-16T09:00:00.000Z",
-      gaps: [],
-      suggestions: [],
-    },
     items,
   };
 };
@@ -172,6 +163,29 @@ test("returns a ready checkout state for structurally valid trips", () => {
   assert.equal(readiness.currency, "USD");
   assert.equal(readiness.estimatedTotal, 88000);
   assert.equal(readiness.readinessLabel, "Ready for checkout");
+  assert.deepEqual(readiness.issues, []);
+});
+
+test("keeps a trip with several flights ready for checkout", () => {
+  const readiness = getTripCheckoutReadiness(
+    buildTripDetails([
+      buildTripItem(),
+      buildTripItem({
+        id: 2,
+        position: 1,
+        inventoryId: "flight:DL:456:2026-04-14:PHX:JFK",
+        title: "Delta 456",
+        startDate: "2026-04-14",
+        endDate: "2026-04-14",
+        snapshotPriceCents: 91000,
+        flightItineraryId: 556,
+      }),
+    ]),
+  );
+
+  assert.equal(readiness.isReady, true);
+  assert.equal(readiness.itemCount, 2);
+  assert.equal(readiness.estimatedTotal, 179000);
   assert.deepEqual(readiness.issues, []);
 });
 
@@ -191,10 +205,10 @@ test("reports structural item issues that block checkout entry", () => {
         inventoryId: "",
         snapshotPriceCents: Number.NaN,
         snapshotCurrencyCode: "",
-        hotelId: null,
+        flightItineraryId: null,
         bookableEntity: {
-          vertical: "flight",
-        } as TripItem["bookableEntity"],
+          vertical: "retired",
+        } as unknown as TripItem["bookableEntity"],
       }),
     ]),
   );

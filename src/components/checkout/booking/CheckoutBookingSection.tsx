@@ -25,8 +25,7 @@ export const CheckoutBookingSection = component$(
               Booking
             </p>
             <p class="mt-1 text-sm text-[color:var(--color-text-muted)]">
-              Booking runs on the server and may complete item by item across
-              flights, stays, and cars.
+              Booking runs on the server and may complete flight by flight.
             </p>
           </div>
           <span class="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[color:var(--color-text-muted)]">

@@ -33,7 +33,6 @@ export const sanitizeTravelerForLogs = (
       : null,
     knownTravelerNumber: maskText(traveler.knownTravelerNumber),
     redressNumber: maskText(traveler.redressNumber),
-    driverAge: traveler.driverAge,
     createdAt: traveler.createdAt,
     updatedAt: traveler.updatedAt,
   };

@@ -12,11 +12,7 @@ const tripPageModelModule: typeof import("./trip-page-model.ts") = await import(
   new URL("./trip-page-model.ts", import.meta.url).href
 );
 
-const {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-} = inventoryIdModule;
+const { buildFlightInventoryId } = inventoryIdModule;
 const { mapTripDetailsToTripPageModel } = tripPageModelModule;
 
 const freshness: InventoryFreshnessModel = {
@@ -47,8 +43,8 @@ const buildTripItem = (overrides: Partial<TripItem>): TripItem => {
   return {
     id: 1,
     tripId: 42,
-    itemType: "hotel",
-    inventoryId: "hotel:test",
+    itemType: "flight",
+    inventoryId: "flight:test",
     bookingSessionId: null,
     position: 0,
     locked: false,
@@ -70,7 +66,7 @@ const buildTripItem = (overrides: Partial<TripItem>): TripItem => {
     availabilityExpiresAt: "2026-03-16T15:00:00.000Z",
     revalidation: {
       itemId: 1,
-      inventoryId: "hotel:test",
+      inventoryId: "flight:test",
       checkedAt: "2026-03-16T09:00:00.000Z",
       status: "valid",
       message: "Base item still matches the saved inventory snapshot.",
@@ -88,11 +84,7 @@ const buildTripItem = (overrides: Partial<TripItem>): TripItem => {
     issues: [],
     startCityName: null,
     endCityName: null,
-    liveCarLocationType: null,
-    liveCarLocationName: null,
-    hotelId: null,
     flightItineraryId: null,
-    carInventoryId: null,
     liveFlightServiceDate: null,
     liveFlightDepartureAt: null,
     liveFlightArrivalAt: null,
@@ -171,11 +163,6 @@ const buildTripDetails = (items: TripItem[]): TripDetails => {
       },
       issues: [],
     },
-    bundling: {
-      generatedAt: "2026-03-16T09:00:00.000Z",
-      gaps: [],
-      suggestions: [],
-    },
     items,
   };
 };
@@ -188,18 +175,12 @@ test("maps persisted trip details into grouped trip page models", () => {
     originCode: "JFK",
     destinationCode: "LAX",
   });
-  const hotelInventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: "2026-04-10",
-    checkOutDate: "2026-04-14",
-    roomType: "king-suite",
-    occupancy: 2,
-  });
-  const carInventoryId = buildCarInventoryId({
-    providerLocationId: "phx-airport",
-    pickupDateTime: "2026-04-10T10:00",
-    dropoffDateTime: "2026-04-14T10:00",
-    vehicleClass: "suv",
+  const returnInventoryId = buildFlightInventoryId({
+    airlineCode: "UA",
+    flightNumber: "456",
+    departDate: "2026-04-14",
+    originCode: "LAX",
+    destinationCode: "JFK",
   });
 
   const trip = buildTripDetails([
@@ -257,192 +238,53 @@ test("maps persisted trip details into grouped trip page models", () => {
     }),
     buildTripItem({
       id: 11,
-      itemType: "hotel",
-      inventoryId: hotelInventoryId,
-      title: "Ace Palm Hotel",
-      subtitle: "Old Town · 4-star stay",
-      startDate: "2026-04-10",
-      endDate: "2026-04-14",
-      snapshotPriceCents: 88000,
-      meta: ["Flexible rate", "Free cancellation"],
-      startCityName: "Phoenix",
-      endCityName: "Phoenix",
-      hotelId: 555,
-      bookableEntity: {
-        inventoryId: hotelInventoryId,
-        vertical: "hotel",
-        provider: "ace",
-        title: "Ace Palm Hotel",
-        subtitle: "Old Town · 4-star stay",
-        imageUrl: null,
-        href: "/hotels/stay/v1.555",
-        snapshotTimestamp: "2026-03-15T18:00:00.000Z",
-        price: {
-          amountCents: 88000,
-          currency: "USD",
-        },
-        bookingContext: {
-          hotelId: "555",
-          checkInDate: "2026-04-10",
-          checkOutDate: "2026-04-14",
-          roomType: "king-suite",
-          occupancy: 2,
-        },
-        payload: {
-          source: "trip_item",
-          priceSource: "snapshot",
-          providerInventoryId: 555,
-          hotelSlug: "ace-palm-hotel",
-          providerOfferId: null,
-          ratePlanId: null,
-          ratePlan: "Flexible rate",
-          boardType: null,
-          cancellationPolicy: null,
-          policy: null,
-          priceSummary: null,
-          propertySummary: {
-            brandName: "Ace",
-            propertyType: "Hotel",
-            cityName: "Phoenix",
-            neighborhood: "Old Town",
-            addressLine: null,
-            stars: 4,
-            rating: 8.8,
-            reviewCount: 420,
-            checkInTime: null,
-            checkOutTime: null,
-            summary: null,
-            amenities: null,
-            notes: null,
-          },
-          roomSummary: {
-            roomName: "King Suite",
-            beds: "1 king bed",
-            sizeSqft: null,
-            sleeps: 2,
-            features: null,
-            badges: null,
-          },
-          inclusions: null,
-          providerMetadata: null,
-          assumedStayDates: false,
-          assumedOccupancy: false,
-        },
-      },
-    }),
-    buildTripItem({
-      id: 12,
-      itemType: "car",
-      inventoryId: carInventoryId,
-      title: "Toyota RAV4 or similar",
-      subtitle: "SUV",
-      startDate: "2026-04-10",
+      itemType: "flight",
+      inventoryId: returnInventoryId,
+      title: "United Airlines",
+      subtitle: "Los Angeles -> New York",
+      startDate: "2026-04-14",
       endDate: "2026-04-14",
       snapshotPriceCents: 36000,
-      meta: ["Automatic", "Unlimited mileage"],
-      startCityName: "Phoenix",
-      endCityName: "Phoenix",
-      carInventoryId: 777,
-      liveCarLocationType: "airport",
-      liveCarLocationName: "Phoenix Sky Harbor",
-      bookableEntity: {
-        inventoryId: carInventoryId,
-        vertical: "car",
-        provider: "hertz",
-        title: "Toyota RAV4 or similar",
-        subtitle: "SUV",
-        imageUrl: null,
-        href: "/cars/rental/phx-airport/2026-04-10T10-00/2026-04-14T10-00/suv",
-        snapshotTimestamp: "2026-03-15T18:00:00.000Z",
-        price: {
-          amountCents: 36000,
-          currency: "USD",
-        },
-        bookingContext: {
-          providerLocationId: "phx-airport",
-          pickupDateTime: "2026-04-10T10:00",
-          dropoffDateTime: "2026-04-14T10:00",
-          vehicleClass: "SUV",
-        },
-        payload: {
-          source: "trip_item",
-          priceSource: "snapshot",
-          providerInventoryId: 777,
-          pickupLocationName: "Phoenix Sky Harbor",
-          dropoffLocationName: "Phoenix Sky Harbor",
-          pickupLocationType: "airport",
-          dropoffLocationType: "airport",
-          pickupAddressLine: null,
-          dropoffAddressLine: null,
-          transmissionType: "Automatic",
-          seatingCapacity: 5,
-          luggageCapacity: null,
-          doors: null,
-          airConditioning: true,
-          fuelPolicy: null,
-          mileagePolicy: null,
-          ratePlanCode: null,
-          ratePlan: null,
-          policy: null,
-          priceSummary: null,
-          inclusions: null,
-          badges: null,
-          features: null,
-          providerMetadata: {
-            providerName: "Hertz",
-            rentalCompany: "Hertz",
-            providerLocationId: "phx-airport",
-            providerOfferId: null,
-            inventorySlug: null,
-            pickupLocationName: "Phoenix Sky Harbor",
-            dropoffLocationName: "Phoenix Sky Harbor",
-            pickupLocationType: "airport",
-            dropoffLocationType: "airport",
-            pickupAddressLine: null,
-            dropoffAddressLine: null,
-            driverAge: null,
-            ratePlanCode: null,
-            ratePlan: null,
-            fuelPolicy: null,
-            mileagePolicy: null,
-          },
-        },
-      },
+      meta: ["1 stop", "Economy"],
+      startCityName: "Los Angeles",
+      endCityName: "New York",
+      flightItineraryId: 654,
+      liveFlightServiceDate: "2026-04-14",
+      liveFlightItineraryType: "one-way",
     }),
   ]);
 
   const page = mapTripDetailsToTripPageModel(trip);
 
   assert.equal(page.summary.reference, "TRIP-000042");
-  assert.equal(page.summary.totalItemCount, 3);
-  assert.equal(page.summary.itemCounts.flight, 1);
-  assert.equal(page.summary.itemCounts.hotel, 1);
-  assert.equal(page.summary.itemCounts.car, 1);
+  assert.equal(page.summary.totalItemCount, 2);
+  assert.equal(page.summary.itemCounts.flight, 2);
+  assert.equal(page.summary.savedTotalLabel, "$900");
+  assert.equal(
+    page.summary.savedTotalContext,
+    "Persisted add-time prices from the trip snapshot.",
+  );
   assert.equal(page.summary.continueHref, "/trips?trip=42");
   assert.equal(page.summary.checkoutHref, "/checkout?trip=42");
   assert.equal(page.summary.checkoutReadiness.isReady, true);
   assert.deepEqual(
     page.groups.map((group) => group.itemType),
-    ["flight", "hotel", "car"],
+    ["flight"],
   );
 
   const flightGroup = page.groups[0];
-  const hotelGroup = page.groups[1];
-  const carGroup = page.groups[2];
 
   assert.equal(flightGroup.itemType, "flight");
+  assert.equal(flightGroup.title, "Flights");
+  assert.equal(flightGroup.count, 2);
   assert.equal(flightGroup.items[0].routeSummary, "JFK -> LAX");
   assert.equal(flightGroup.items[0].airlineSummary, "Delta 123");
   assert.equal(flightGroup.items[0].viewHref, "/flights/itinerary/DL/123/2026-04-10/JFK/LAX");
+  assert.equal(flightGroup.items[0].itineraryLabel, "One Way");
 
-  assert.equal(hotelGroup.itemType, "hotel");
-  assert.equal(hotelGroup.items[0].locationLabel, "Old Town · Phoenix");
-  assert.match(hotelGroup.items[0].roomSummary || "", /King Suite/);
-
-  assert.equal(carGroup.itemType, "car");
-  assert.equal(carGroup.items[0].locationLabel, "Phoenix Sky Harbor");
-  assert.match(carGroup.items[0].providerSummary || "", /Hertz/);
-  assert.match(carGroup.items[0].vehicleSummary || "", /SUV/);
+  assert.equal(flightGroup.items[1].routeSummary, "Los Angeles -> New York");
+  assert.equal(flightGroup.items[1].airlineSummary, "United Airlines");
+  assert.equal(flightGroup.items[1].departureLabel, "Apr 14, 2026");
 });
 
 test("maps empty persisted trips into an empty grouped page model", () => {
@@ -451,8 +293,6 @@ test("maps empty persisted trips into an empty grouped page model", () => {
   assert.equal(page.isEmpty, true);
   assert.equal(page.summary.savedTotalLabel, "No items yet");
   assert.equal(page.summary.itemCounts.flight, 0);
-  assert.equal(page.summary.itemCounts.hotel, 0);
-  assert.equal(page.summary.itemCounts.car, 0);
   assert.equal(page.summary.checkoutReadiness.isReady, false);
   assert.deepEqual(page.groups, []);
 });

@@ -10,8 +10,6 @@ const RESERVED_KEYS = new Set([
   'lng',
   'checkIn',
   'checkOut',
-  'pickupDate',
-  'dropoffDate',
   'depart',
   'return',
   'sort',
@@ -80,8 +78,8 @@ export const searchStateFromUrl = (url: URL, defaults: SearchStateDefaults = {})
     }
   }
 
-  const checkIn = String(sp.get('checkIn') || sp.get('pickupDate') || sp.get('depart') || '').trim()
-  const checkOut = String(sp.get('checkOut') || sp.get('dropoffDate') || sp.get('return') || '').trim()
+  const checkIn = String(sp.get('checkIn') || sp.get('depart') || '').trim()
+  const checkOut = String(sp.get('checkOut') || sp.get('return') || '').trim()
   if (checkIn || checkOut) {
     state.dates = {
       ...(state.dates || {}),

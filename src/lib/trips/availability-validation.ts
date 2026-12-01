@@ -1,5 +1,3 @@
-import { computeDays } from '~/lib/search/car-rentals/dates'
-import { computeNights } from '~/lib/search/hotels/dates'
 import type {
   TripItemType,
   TripItemValidityStatus,
@@ -29,30 +27,6 @@ type TripItemAvailabilityBaseInput = {
   endDate: string | null
 }
 
-export type HotelAvailabilityValidationInput = TripItemAvailabilityBaseInput & {
-  itemType: 'hotel'
-  inventoryExists: boolean
-  availabilitySnapshot: {
-    checkInStart: string
-    checkInEnd: string
-    minNights: number
-    maxNights: number
-    blockedWeekdays: number[]
-  } | null
-}
-
-export type CarAvailabilityValidationInput = TripItemAvailabilityBaseInput & {
-  itemType: 'car'
-  inventoryExists: boolean
-  availability: {
-    availabilityStart: string
-    availabilityEnd: string
-    minDays: number
-    maxDays: number
-    blockedWeekdays: number[]
-  } | null
-}
-
 export type FlightAvailabilityValidationInput = TripItemAvailabilityBaseInput & {
   itemType: 'flight'
   inventoryExists: boolean
@@ -60,10 +34,7 @@ export type FlightAvailabilityValidationInput = TripItemAvailabilityBaseInput & 
   seatsRemaining: number | null
 }
 
-export type TripItemAvailabilityValidationInput =
-  | HotelAvailabilityValidationInput
-  | CarAvailabilityValidationInput
-  | FlightAvailabilityValidationInput
+export type TripItemAvailabilityValidationInput = FlightAvailabilityValidationInput
 
 export type TripItemAvailabilityValidationResult = {
   checkedAt: string
@@ -112,18 +83,6 @@ const toIssue = (
   itemId,
 })
 
-const toUtcDate = (value: string) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const date = new Date(`${value}T00:00:00.000Z`)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-const toUtcWeekday = (value: string | null) => {
-  if (!value) return null
-  const date = toUtcDate(value)
-  return date ? date.getUTCDay() : null
-}
-
 const buildValidationResult = (
   now: Date,
   status: CoreTripItemValidityStatus,
@@ -134,223 +93,6 @@ const buildValidationResult = (
   status,
   issues,
 })
-
-const validateHotelAvailability = (
-  input: HotelAvailabilityValidationInput,
-  now: Date,
-): TripItemAvailabilityValidationResult => {
-  if (!input.inventoryExists) {
-    return buildValidationResult(now, 'unavailable', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'inventory_missing',
-        `${input.title} is no longer available in inventory.`,
-      ),
-    ])
-  }
-
-  if (!input.startDate || !input.endDate) {
-    return buildValidationResult(now, 'stale', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'warning',
-        'selected_dates_missing',
-        `${input.title} is missing check-in or check-out dates, so availability could not be revalidated.`,
-      ),
-    ])
-  }
-
-  const nights = computeNights(input.startDate, input.endDate)
-  if (nights == null) {
-    return buildValidationResult(now, 'unavailable', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'selected_date_range_invalid',
-        `${input.title} has an invalid hotel date range.`,
-      ),
-    ])
-  }
-
-  if (!input.availabilitySnapshot) {
-    return buildValidationResult(now, 'stale', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'warning',
-        'availability_snapshot_missing',
-        `${input.title} could not be date-checked because no hotel availability snapshot is available.`,
-      ),
-    ])
-  }
-
-  const weekday = toUtcWeekday(input.startDate)
-  const issues: TripValidationIssue[] = []
-
-  if (input.startDate < input.availabilitySnapshot.checkInStart) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'hotel_checkin_before_window',
-        `${input.title} now starts after the selected check-in date.`,
-      ),
-    )
-  }
-
-  if (input.startDate > input.availabilitySnapshot.checkInEnd) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'hotel_checkin_after_window',
-        `${input.title} no longer supports the selected check-in date.`,
-      ),
-    )
-  }
-
-  if (nights < input.availabilitySnapshot.minNights || nights > input.availabilitySnapshot.maxNights) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'hotel_night_span_unavailable',
-        `${input.title} no longer matches the selected stay length.`,
-      ),
-    )
-  }
-
-  if (
-    weekday != null &&
-    input.availabilitySnapshot.blockedWeekdays.includes(weekday)
-  ) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'hotel_checkin_blocked',
-        `${input.title} is blocked for the selected check-in day.`,
-      ),
-    )
-  }
-
-  return buildValidationResult(now, issues.length ? 'unavailable' : 'valid', issues)
-}
-
-const validateCarAvailability = (
-  input: CarAvailabilityValidationInput,
-  now: Date,
-): TripItemAvailabilityValidationResult => {
-  if (!input.inventoryExists) {
-    return buildValidationResult(now, 'unavailable', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'inventory_missing',
-        `${input.title} is no longer available in inventory.`,
-      ),
-    ])
-  }
-
-  if (!input.startDate || !input.endDate) {
-    return buildValidationResult(now, 'stale', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'warning',
-        'selected_dates_missing',
-        `${input.title} is missing pickup or dropoff dates, so availability could not be revalidated.`,
-      ),
-    ])
-  }
-
-  const days = computeDays(input.startDate, input.endDate)
-  if (days == null) {
-    return buildValidationResult(now, 'unavailable', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'selected_date_range_invalid',
-        `${input.title} has an invalid car rental date range.`,
-      ),
-    ])
-  }
-
-  if (!input.availability) {
-    return buildValidationResult(now, 'stale', [
-      toIssue(
-        input.itemId,
-        'availability',
-        'warning',
-        'availability_window_missing',
-        `${input.title} could not be date-checked because its rental availability window is missing.`,
-      ),
-    ])
-  }
-
-  const weekday = toUtcWeekday(input.startDate)
-  const issues: TripValidationIssue[] = []
-
-  if (input.startDate < input.availability.availabilityStart) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'car_pickup_before_window',
-        `${input.title} now starts after the selected pickup date.`,
-      ),
-    )
-  }
-
-  if (input.startDate > input.availability.availabilityEnd) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'car_pickup_after_window',
-        `${input.title} no longer supports the selected pickup date.`,
-      ),
-    )
-  }
-
-  if (days < input.availability.minDays || days > input.availability.maxDays) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'car_rental_duration_unavailable',
-        `${input.title} no longer matches the selected rental duration.`,
-      ),
-    )
-  }
-
-  if (weekday != null && input.availability.blockedWeekdays.includes(weekday)) {
-    issues.push(
-      toIssue(
-        input.itemId,
-        'availability',
-        'blocking',
-        'car_pickup_blocked',
-        `${input.title} is blocked for the selected pickup day.`,
-      ),
-    )
-  }
-
-  return buildValidationResult(now, issues.length ? 'unavailable' : 'valid', issues)
-}
 
 const validateFlightAvailability = (
   input: FlightAvailabilityValidationInput,
@@ -423,14 +165,6 @@ export const validateTripItemAvailability = (
   input: TripItemAvailabilityValidationInput,
   now = new Date(),
 ): TripItemAvailabilityValidationResult => {
-  if (input.itemType === 'hotel') {
-    return validateHotelAvailability(input, now)
-  }
-
-  if (input.itemType === 'car') {
-    return validateCarAvailability(input, now)
-  }
-
   return validateFlightAvailability(input, now)
 }
 

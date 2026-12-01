@@ -222,7 +222,7 @@ const ErrorState = component$(
 );
 
 /* ------------------------------------------------------------------ */
-/* Whole-trip handoff                                                 */
+/* Destination handoff                                                */
 /* ------------------------------------------------------------------ */
 
 const WholeTripHandoff = component$(() => (
@@ -234,10 +234,10 @@ const WholeTripHandoff = component$(() => (
       class="text-xl font-bold"
       style={`color:var(--ui-text);font-family:${HEADING_FONT}`}
     >
-      Picked a flight? Build the rest of the trip.
+      Picked a flight? Plan what's next.
     </h2>
     <p class="mt-1 max-w-[60ch] text-sm" style="color:var(--ui-text-muted)">
-      Add a hotel, a car, and a plan — all in one place.
+      Browse destination guides for ideas on where you're headed.
     </p>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-3">

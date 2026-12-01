@@ -1,8 +1,6 @@
 import { component$ } from "@builder.io/qwik";
 import type { TripPageItemGroupModel } from "~/lib/trips/trip-page-model";
-import { TripCarItemCard } from "~/components/trips/TripCarItemCard";
 import { TripFlightItemCard } from "~/components/trips/TripFlightItemCard";
-import { TripHotelItemCard } from "~/components/trips/TripHotelItemCard";
 
 export const TripItemGroup = component$(
   (props: { group: TripPageItemGroupModel }) => {
@@ -26,17 +24,9 @@ export const TripItemGroup = component$(
         </div>
 
         <div class="grid gap-4">
-          {group.itemType === "flight"
-            ? group.items.map((item) => (
-                <TripFlightItemCard key={item.id} item={item} />
-              ))
-            : group.itemType === "hotel"
-              ? group.items.map((item) => (
-                  <TripHotelItemCard key={item.id} item={item} />
-                ))
-              : group.items.map((item) => (
-                  <TripCarItemCard key={item.id} item={item} />
-                ))}
+          {group.items.map((item) => (
+            <TripFlightItemCard key={item.id} item={item} />
+          ))}
         </div>
       </section>
     );

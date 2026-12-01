@@ -1,23 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-} = await import(new URL('../inventory/inventory-id.ts', import.meta.url).href)
+const { buildFlightInventoryId } = await import(
+  new URL('../inventory/inventory-id.ts', import.meta.url).href
+)
 const routingModule: typeof import('../entities/routing.ts') = await import(
   new URL('../entities/routing.ts', import.meta.url).href
 )
 const {
   isSearchEntity,
   toBookableEntity,
-  toCarSearchEntity,
   toFlightSearchEntity,
-  toHotelSearchEntity,
 } = await import(new URL('./search-entity.ts', import.meta.url).href)
 
-const { buildCarEntityHref, buildFlightEntityHref, buildHotelEntityHref } = routingModule
+const { buildFlightEntityHref } = routingModule
 
 test('maps a flight result into a canonical search entity', () => {
   const entity = toFlightSearchEntity(
@@ -112,121 +108,25 @@ test('uses an explicit canonical flight token without leaking it into the UI pay
   assert.equal(entity.title, 'WestJet')
 })
 
-test('maps a hotel result into a canonical search entity', () => {
-  const entity = toHotelSearchEntity(
-    {
-      inventoryId: 555,
-      slug: 'ace-hotel',
-      name: 'Ace Hotel',
-      neighborhood: 'Downtown',
-      stars: 4,
-      rating: 8.6,
-      reviewCount: 321,
-      priceFrom: 189,
-      currency: 'usd',
-      image: '/img/hotel.jpg',
-    },
-    {
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      occupancy: 2,
-      roomType: 'suite',
-      priceAmountCents: 18900,
-      assumedStayDates: false,
-      assumedOccupancy: false,
-    },
-  )
-
-  assert.equal(
-    entity.inventoryId,
-    buildHotelInventoryId({
-      hotelId: 555,
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      roomType: 'suite',
-      occupancy: 2,
-    }),
-  )
-  assert.equal(entity.vertical, 'hotel')
-  assert.deepEqual(entity.stay, {
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    occupancy: 2,
-  })
-  assert.equal(entity.metadata.hotelId, '555')
-  assert.equal(entity.metadata.rating, 8.6)
-  assert.equal(entity.metadata.reviewCount, 321)
-  assert.equal(entity.href, buildHotelEntityHref(entity))
-  assert.deepEqual(entity.bookableSnapshot, toBookableEntity(entity))
-  assert.ok(isSearchEntity(entity))
-})
-
-test('maps a car result into a canonical search entity', () => {
-  const entity = toCarSearchEntity(
-    {
-      inventoryId: 777,
-      locationId: 'phx-airport',
-      slug: 'hertz-phx',
-      name: 'Hertz',
-      pickupArea: 'Phoenix Sky Harbor',
-      vehicleName: 'Toyota RAV4',
-      category: 'SUV',
-      transmission: 'Automatic',
-      seats: 5,
-      priceFrom: 67,
-      currency: 'usd',
-      image: '/img/car.jpg',
-    },
-    {
-      providerLocationId: 'phx-airport',
-      pickupDateTime: '2026-04-01T10:00',
-      dropoffDateTime: '2026-04-05T10:00',
-      vehicleClass: 'SUV',
-      priceAmountCents: 6700,
-      assumedRentalWindow: false,
-    },
-  )
-
-  assert.equal(
-    entity.inventoryId,
-    buildCarInventoryId({
-      providerLocationId: 'phx-airport',
-      pickupDateTime: '2026-04-01T10:00',
-      dropoffDateTime: '2026-04-05T10:00',
-      vehicleClass: 'SUV',
-    }),
-  )
-  assert.equal(entity.vertical, 'car')
-  assert.deepEqual(entity.rental, {
-    pickupDateTime: '2026-04-01T10:00',
-    dropoffDateTime: '2026-04-05T10:00',
-  })
-  assert.equal(entity.metadata.providerLocationId, 'phx-airport')
-  assert.equal(entity.metadata.vehicleClass, 'SUV')
-  assert.equal(entity.metadata.seats, 5)
-  assert.equal(entity.href, buildCarEntityHref(entity))
-  assert.deepEqual(entity.bookableSnapshot, toBookableEntity(entity))
-  assert.ok(isSearchEntity(entity))
-})
-
 test('rejects malformed canonical shapes and normalizes currency casing', () => {
-  const entity = toHotelSearchEntity(
+  const entity = toFlightSearchEntity(
     {
-      inventoryId: 42,
-      slug: 'test-hotel',
-      name: 'Test Hotel',
-      neighborhood: 'River North',
-      stars: 4,
-      rating: 9.1,
-      reviewCount: 80,
-      priceFrom: 240,
+      itineraryId: 42,
+      airline: 'Delta',
+      airlineCode: 'DL',
+      flightNumber: '456',
+      serviceDate: '2026-05-01',
+      origin: 'Chicago (ORD)',
+      destination: 'Denver (DEN)',
+      originCode: 'ORD',
+      destinationCode: 'DEN',
+      stops: 0,
+      duration: '2h 40m',
+      price: 240,
       currency: 'usd',
     },
     {
-      checkInDate: '2026-05-01',
-      checkOutDate: '2026-05-03',
-      occupancy: 2,
-      roomType: 'standard',
+      departDate: '2026-05-01',
       priceAmountCents: 24000,
     },
   )
@@ -247,6 +147,45 @@ test('rejects malformed canonical shapes and normalizes currency casing', () => 
     isSearchEntity({
       ...entity,
       title: '',
+    }),
+    false,
+  )
+})
+
+test('rejects stored entities from verticals that are no longer served', () => {
+  const entity = toFlightSearchEntity(
+    {
+      itineraryId: 42,
+      airline: 'Delta',
+      airlineCode: 'DL',
+      flightNumber: '456',
+      serviceDate: '2026-05-01',
+      originCode: 'ORD',
+      destinationCode: 'DEN',
+      price: 240,
+      currency: 'usd',
+    },
+    {
+      departDate: '2026-05-01',
+      priceAmountCents: 24000,
+    },
+  )
+
+  assert.equal(
+    isSearchEntity({
+      ...entity,
+      vertical: 'hotel',
+      inventoryId: 'hotel:555:2026-04-01:2026-04-05:suite:2',
+      bookableSnapshot: null,
+    }),
+    false,
+  )
+  assert.equal(
+    isSearchEntity({
+      ...entity,
+      vertical: 'car',
+      inventoryId: 'car:phx-airport:2026-04-01T10-00:2026-04-05T10-00:suv',
+      bookableSnapshot: null,
     }),
     false,
   )

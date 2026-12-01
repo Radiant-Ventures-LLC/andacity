@@ -109,7 +109,6 @@ export type CheckoutPricingSnapshot = {
 export type CheckoutInventoryReference = {
   inventoryId: string;
   providerInventoryId: number | null;
-  hotelAvailabilitySnapshotId: number | null;
   availability: TripItemAvailabilitySnapshot | null;
   bookableEntity: BookableEntity | null;
   // Reserved for adapter-facing revalidation and booking handoff work in later tasks.

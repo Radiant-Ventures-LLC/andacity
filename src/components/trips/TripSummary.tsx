@@ -50,16 +50,11 @@ export const TripSummary = component$(
           </div>
         </div>
 
-        <div class="mt-5 grid gap-3 md:grid-cols-4">
+        <div class="mt-5 grid gap-3 md:grid-cols-2">
           <SummaryMetric
             label="Flights"
             value={String(summary.itemCounts.flight)}
           />
-          <SummaryMetric
-            label="Hotels"
-            value={String(summary.itemCounts.hotel)}
-          />
-          <SummaryMetric label="Cars" value={String(summary.itemCounts.car)} />
           <SummaryMetric label="Updated" value={summary.updatedLabel} />
         </div>
 

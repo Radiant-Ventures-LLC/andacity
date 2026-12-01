@@ -14,11 +14,7 @@ export type HomeSearchField = {
   hint?: string;
 };
 
-export type HomeSearchVerticalId =
-  | "flights"
-  | "hotels"
-  | "cars"
-  | "destinations";
+export type HomeSearchVerticalId = "flights" | "destinations";
 
 export type HomeSearchVertical = {
   id: HomeSearchVerticalId;
@@ -32,9 +28,8 @@ export type HomeSearchVertical = {
 };
 
 /**
- * Four first-class verticals. Flights/Hotels/Cars mirror the existing
- * GlobalSearchEntry; Destinations is the discovery-first entry the home page
- * should anticipate. Fields are presentational placeholders.
+ * Flights is the search entry; Destinations is the discovery-first entry the
+ * home page should anticipate. Fields are presentational placeholders.
  */
 export const HOME_SEARCH_VERTICALS: HomeSearchVertical[] = [
   {
@@ -49,30 +44,6 @@ export const HOME_SEARCH_VERTICALS: HomeSearchVertical[] = [
     ],
     actionLabel: "Search flights",
     href: "/flights",
-  },
-  {
-    id: "hotels",
-    label: "Hotels",
-    summary: "Stay-first search by destination, dates, and guests.",
-    fields: [
-      { label: "Where to", value: "Lisbon, Portugal" },
-      { label: "Dates", value: "Jun 14 – 20", hint: "6 nights" },
-      { label: "Guests", value: "2 guests · 1 room" },
-    ],
-    actionLabel: "Search hotels",
-    href: "/hotels",
-  },
-  {
-    id: "cars",
-    label: "Cars",
-    summary: "Pick-up-first search with normalized locations and rental dates.",
-    fields: [
-      { label: "Pick-up", value: "Lisbon Airport (LIS)" },
-      { label: "Dates", value: "Jun 14 – 20" },
-      { label: "Driver age", value: "30+" },
-    ],
-    actionLabel: "Search cars",
-    href: "/car-rentals",
   },
   {
     id: "destinations",
@@ -90,10 +61,8 @@ export const HOME_SEARCH_VERTICALS: HomeSearchVertical[] = [
 
 /** Popular quick-fill chips shown beneath the search module. */
 export const HOME_SEARCH_SUGGESTIONS: { label: string; href: string }[] = [
-  { label: "Lisbon", href: "/hotels/in/new-york" },
-  { label: "New York", href: "/hotels/in/new-york" },
   { label: "Miami beaches", href: "/destinations/miami" },
-  { label: "Orlando parks", href: "/car-rentals/in/orlando" },
+  { label: "San Diego coast", href: "/destinations/san-diego" },
 ];
 
 export type HomeVerticalEntry = {
@@ -104,7 +73,7 @@ export type HomeVerticalEntry = {
   href: string;
 };
 
-/** Multi-vertical intent row: every part of a trip is a first-class start. */
+/** Intent row: start from a flight search or from a destination. */
 export const HOME_VERTICAL_ENTRIES: HomeVerticalEntry[] = [
   {
     id: "flights",
@@ -112,20 +81,6 @@ export const HOME_VERTICAL_ENTRIES: HomeVerticalEntry[] = [
     description: "Compare routes, times, and fares with a focused search flow.",
     cta: "Search flights",
     href: "/flights",
-  },
-  {
-    id: "hotels",
-    title: "Hotels",
-    description: "Find stays by destination and dates, or browse city guides.",
-    cta: "Search hotels",
-    href: "/hotels",
-  },
-  {
-    id: "cars",
-    title: "Car rentals",
-    description: "Pick-up-friendly rentals with city-by-city availability.",
-    cta: "Search cars",
-    href: "/car-rentals",
   },
   {
     id: "destinations",
@@ -147,25 +102,15 @@ export type HomeDestination = {
 export const HOME_DESTINATIONS: HomeDestination[] = [
   {
     name: "Miami",
-    meta: "Beach stays · nonstop routes",
+    meta: "Beach · nonstop routes",
     tag: "Trending",
     href: "/destinations/miami",
   },
   {
     name: "San Diego",
-    meta: "Coastal calm · easy drives",
+    meta: "Coastal calm · waterfront",
     tag: "Editor’s pick",
     href: "/destinations/san-diego",
-  },
-  {
-    name: "New York",
-    meta: "Iconic stays · city transit",
-    href: "/hotels/in/new-york",
-  },
-  {
-    name: "Orlando",
-    meta: "Rental-friendly · park trips",
-    href: "/car-rentals/in/orlando",
   },
 ];
 
@@ -187,11 +132,6 @@ export type HomeValueProp = { title: string; body: string; icon: string };
  * partnership claims the product doesn't back today. Mirrors footer trust copy.
  */
 export const HOME_VALUE_PROPS: HomeValueProp[] = [
-  {
-    title: "The whole trip, together",
-    body: "Flights, hotels, and cars in one place — move between them without restarting.",
-    icon: "◇",
-  },
   {
     title: "Transparent total pricing",
     body: "The price you see includes taxes and fees, so there are no surprises at checkout.",
@@ -230,11 +170,5 @@ export const HOME_EDITORIAL: HomeEditorial[] = [
     title: "Where to chase the sun this summer",
     excerpt: "Coastlines worth the flight, sorted by how far you want to go.",
     href: "/explore",
-  },
-  {
-    kicker: "Road trip",
-    title: "Coastlines worth renting a car for",
-    excerpt: "Drives that pair a great stay with an even better view.",
-    href: "/car-rentals",
   },
 ];

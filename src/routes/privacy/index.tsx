@@ -31,7 +31,7 @@ export default component$(() => {
             <h2 class="mb-2 text-base font-semibold" style="color:var(--ui-text)">About Andacity</h2>
             <p>
               Andacity is a travel planning tool that helps you search, compare, and organize
-              flights, hotels, and car rentals in one place. We are currently in public beta. This
+              flights in one place. We are currently in public beta. This
               Privacy Policy describes what information we collect, how we use it, and what choices
               you have.
             </p>
@@ -130,7 +130,7 @@ export default component$(() => {
           <section>
             <h2 class="mb-2 text-base font-semibold" style="color:var(--ui-text)">Third-Party Providers and Affiliate Links</h2>
             <p>
-              Andacity displays flights, hotels, and car rentals sourced from third-party providers.
+              Andacity displays flights sourced from third-party providers.
               When you follow a link to book with a provider, you are leaving Andacity and are
               subject to that provider's own privacy policy and terms. We may earn a commission
               from select partner bookings at no extra cost to you.

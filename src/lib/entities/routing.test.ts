@@ -8,22 +8,17 @@ const routingModule: typeof import("./routing.ts") = await import(
   new URL("./routing.ts", import.meta.url).href
 );
 
-const {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-} = inventoryIdModule;
+const { buildFlightInventoryId } = inventoryIdModule;
 const {
   BookableEntityRouteError,
-  buildCarEntityHref,
+  buildBookableEntityPath,
   buildFlightEntityHref,
-  buildHotelEntityHref,
   isBookableEntityPath,
   parseBookableEntityRoute,
   parseBookableEntityRouteForVertical,
 } = routingModule;
 
-test("builds deterministic canonical entity routes for every vertical", () => {
+test("builds deterministic canonical flight entity routes", () => {
   const flightInventoryId = buildFlightInventoryId({
     airlineCode: "DL",
     flightNumber: "123",
@@ -31,67 +26,35 @@ test("builds deterministic canonical entity routes for every vertical", () => {
     originCode: "JFK",
     destinationCode: "LAX",
   });
-  const hotelInventoryId = buildHotelInventoryId({
-    provider: "hotel-test-provider",
-    hotelId: 555,
-    checkInDate: "2026-04-01",
-    checkOutDate: "2026-04-05",
-    roomType: "king-suite",
-    occupancy: 2,
-    ratePlanId: "flex-king",
-    providerOfferId: "ace-flex-king",
-    boardType: "breakfast-included",
-    cancellationPolicy: "free-cancellation",
-  });
-  const carInventoryId = buildCarInventoryId({
-    providerLocationId: "lax-airport",
-    pickupDateTime: "2026-04-01T10:00",
-    dropoffDateTime: "2026-04-05T10:00",
-    vehicleClass: "suv",
-  });
 
   assert.equal(
     buildFlightEntityHref(flightInventoryId),
     "/flights/itinerary/DL/123/2026-04-01/JFK/LAX",
   );
   assert.equal(
-    buildHotelEntityHref(hotelInventoryId),
-    "/hotels/stay/hotel-test-provider/v1.555.2026-04-01.2026-04-05.king-suite.2.flex-king.breakfast-included.free-cancellation.ace-flex-king",
-  );
-  assert.equal(
-    buildCarEntityHref(carInventoryId),
-    "/cars/rental/lax-airport/2026-04-01T10-00/2026-04-05T10-00/suv",
+    buildFlightEntityHref({ inventoryId: flightInventoryId }),
+    buildBookableEntityPath(flightInventoryId),
   );
 });
 
 test("parses canonical entity routes back into canonical inventory ids", () => {
-  const legacyHotelInventoryId = buildHotelInventoryId({
-    hotelId: 777,
-    checkInDate: "2026-06-10",
-    checkOutDate: "2026-06-12",
-    roomType: "standard",
-    occupancy: 2,
-  });
   const flightPath = "/flights/itinerary/UA/987/2026-06-10/DEN/SFO";
-  const hotelPath = buildHotelEntityHref(legacyHotelInventoryId);
-  const carPath =
-    "/cars/rental/phx-airport/2026-06-10T09-30/2026-06-14T09-30/midsize-suv";
 
   assert.equal(
     parseBookableEntityRoute(flightPath).inventoryId,
     "flight:UA:987:2026-06-10:DEN:SFO"
   );
-  assert.equal(parseBookableEntityRoute(hotelPath).inventoryId, legacyHotelInventoryId);
   assert.equal(
-    parseBookableEntityRoute(carPath).inventoryId,
-    "car:phx-airport:2026-06-10T09-30:2026-06-14T09-30:midsize-suv",
+    parseBookableEntityRouteForVertical("flight", flightPath).inventoryId,
+    "flight:UA:987:2026-06-10:DEN:SFO"
   );
   assert.equal(
-    parseBookableEntityRouteForVertical("hotel", hotelPath).inventoryId,
-    legacyHotelInventoryId
+    parseBookableEntityRouteForVertical("flight", ["UA", "987", "2026-06-10", "DEN", "SFO"])
+      .canonicalPath,
+    flightPath,
   );
-  assert.equal(isBookableEntityPath(hotelPath), true);
-  assert.equal(isBookableEntityPath("/hotels/ace-hotel"), false);
+  assert.equal(isBookableEntityPath(flightPath), true);
+  assert.equal(isBookableEntityPath("/flights/from-denver"), false);
 });
 
 test("rejects malformed or non-canonical entity routes", () => {
@@ -105,11 +68,30 @@ test("rejects malformed or non-canonical entity routes", () => {
   );
 
   assert.throws(
-    () => parseBookableEntityRoute("/cars/rental/lax-airport/invalid-date/2026-04-05T10-00/suv"),
+    () => parseBookableEntityRoute("/flights/itinerary/DL/123/invalid-date/JFK/LAX"),
     (error: unknown) => {
       assert.ok(error instanceof BookableEntityRouteError);
       assert.equal(error.code, "INVALID_INVENTORY_ID");
       return true;
     },
   );
+});
+
+test("treats entity routes from retired verticals as unrecognised prefixes", () => {
+  const retiredPaths = [
+    "/hotels/stay/555/2026-04-01/2026-04-05/suite/2",
+    "/cars/rental/lax-airport/2026-04-01T10-00/2026-04-05T10-00/suv",
+  ];
+
+  for (const path of retiredPaths) {
+    assert.equal(isBookableEntityPath(path), false);
+    assert.throws(
+      () => parseBookableEntityRoute(path),
+      (error: unknown) => {
+        assert.ok(error instanceof BookableEntityRouteError);
+        assert.equal(error.code, "INVALID_ROUTE_PREFIX");
+        return true;
+      },
+    );
+  }
 });

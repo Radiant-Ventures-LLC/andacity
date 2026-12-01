@@ -34,8 +34,7 @@ export const SiteFooter = component$(() => {
           <div>
             <Brand />
             <p class="mt-3 max-w-[40ch] text-sm" style="color:var(--ui-text-muted)">
-              Plan the whole trip in one place — flights, stays, and cars with
-              the clarity of a great booking tool and the feel of a great trip.
+              Search and compare flights with clear total prices.
             </p>
             <div class="mt-4 flex items-center gap-3">
               <span class="text-[12px] font-semibold" style="color:var(--ui-text-secondary)">Theme</span>

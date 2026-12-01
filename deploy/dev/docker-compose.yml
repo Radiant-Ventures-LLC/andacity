@@ -75,9 +75,11 @@ services:
       # Flight inventory: seed (default) or duffel; token lives in /opt/andacity/dev.env.
       ANDACITY_FLIGHT_PROVIDER: ${ANDACITY_FLIGHT_PROVIDER:-seed}
       DUFFEL_ACCESS_TOKEN: ${DUFFEL_ACCESS_TOKEN:-}
-      # Private demo: seeded hotels/cars may be served until their Duffel
-      # adapters land. Production must not set this (docs/adr/0002).
-      ANDACITY_ALLOW_SEED_INVENTORY: "true"
+      # Off by default: dev serves flights from the Duffel sandbox. Set it to
+      # "true" in /opt/andacity/dev.env only if dev is pointed back at the
+      # flight seed (ANDACITY_FLIGHT_PROVIDER=seed); without it the app answers
+      # 503 while flights are seeded. Production must not set it (docs/adr/0002).
+      ANDACITY_ALLOW_SEED_INVENTORY: ${ANDACITY_ALLOW_SEED_INVENTORY:-false}
 
   cloudflared:
     image: cloudflare/cloudflared:latest

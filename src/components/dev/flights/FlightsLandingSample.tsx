@@ -21,7 +21,6 @@
  * See docs/ui-redesign/samples/FLIGHTS_SAMPLE.md for the approval gate.
  */
 import { component$ } from "@builder.io/qwik";
-import { Button } from "~/components/ui/Button";
 import { FlightCard } from "~/components/ui/FlightCard";
 import { FlightsSearchCard } from "~/components/flights/search/FlightsSearchCard";
 import {
@@ -30,7 +29,6 @@ import {
   SAMPLE_FLEX_ENTRIES,
   SAMPLE_CABIN_COMPARISON,
   SAMPLE_FARE_CARDS,
-  SAMPLE_TRIP_HANDOFF,
   sampleRouteHref,
   sampleRouteLabel,
 } from "~/components/dev/flights/flightsSampleData";
@@ -76,11 +74,10 @@ const FlightHero = component$(() => (
           class="mt-2 text-balance text-4xl font-bold leading-[1.05] md:text-5xl"
           style={`color:#fff;font-family:${HEADING_FONT}`}
         >
-          Find your flight. Plan the whole trip.
+          Find your flight.
         </h1>
         <p class="mt-3 max-w-[52ch] text-base" style="color:rgba(255,255,255,0.9)">
-          Search routes, compare the trip clearly, and move from a single flight
-          to your whole itinerary — without the clutter.
+          Search routes and compare the trip clearly — without the clutter.
         </p>
 
         {/* Value pills — no fabricated stats, just real capabilities */}
@@ -367,56 +364,6 @@ const FareClarity = component$(() => (
 ));
 
 /* ------------------------------------------------------------------ */
-/* Whole-trip handoff                                                 */
-/* ------------------------------------------------------------------ */
-
-const WholeTripHandoff = component$(() => (
-  <section
-    class="mx-auto max-w-6xl px-4 py-9"
-    style="border-top:1px solid var(--ui-divider)"
-  >
-    <h2 class="text-xl font-bold" style={`color:var(--ui-text);font-family:${HEADING_FONT}`}>
-      Got the flight? Build the rest.
-    </h2>
-    <p class="mt-1 max-w-[60ch] text-sm" style="color:var(--ui-text-muted)">
-      Flights are the start. Add a stay, a car, and a plan — all in one place.
-    </p>
-
-    <div class="mt-5 grid gap-4 sm:grid-cols-3">
-      {SAMPLE_TRIP_HANDOFF.map((item) => (
-        <div
-          key={item.title}
-          class="flex flex-col p-4"
-          style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow-card)"
-        >
-          <div
-            class="mb-3 h-20 w-full overflow-hidden"
-            style="background-image:var(--ui-hero);border-radius:var(--ui-radius-sm)"
-            role="img"
-            aria-hidden="true"
-          />
-          <h3 class="text-sm font-bold" style={`color:var(--ui-text);font-family:${HEADING_FONT}`}>
-            {item.title}
-          </h3>
-          <p class="mt-1.5 flex-1 text-[13px]" style="color:var(--ui-text-muted)">
-            {item.body}
-          </p>
-          <div class="mt-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              label={item.cta}
-              href={item.href}
-              ariaLabel={item.cta}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  </section>
-));
-
-/* ------------------------------------------------------------------ */
 /* Trust / conversion                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -510,7 +457,6 @@ export const FlightsLandingSample = component$(() => (
     <PopularRoutes />
     <FlexibleTravel />
     <FareClarity />
-    <WholeTripHandoff />
     <TrustSection />
 
     {/* Spacer for mobile sticky CTA */}

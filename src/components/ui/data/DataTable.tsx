@@ -174,7 +174,7 @@ export const DataCell = (props: DataCellProps) => (
 type DataNumericCellProps = {
   /** The formatted value. Pass pre-formatted strings; this does no i18n. */
   value: string;
-  /** Quiet line beneath the value (e.g. "4 nights"). */
+  /** Quiet line beneath the value (e.g. "all in"). */
   note?: string;
   /** Emphasized numbers use --ui-price and a heavier weight. */
   emphasis?: boolean;

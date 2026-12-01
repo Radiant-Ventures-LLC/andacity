@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="title desc">
   <title id="title">Andacity home hero</title>
-  <desc id="desc">Layered mountains, horizon glow, and route arcs to suggest multi-vertical travel planning.</desc>
+  <desc id="desc">Layered mountains, horizon glow, and route arcs to suggest travel planning.</desc>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#0b1d3a"/>

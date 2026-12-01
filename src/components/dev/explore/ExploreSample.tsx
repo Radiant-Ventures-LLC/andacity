@@ -9,7 +9,7 @@
  * - Sticky mood filter bar (8 theme chips, active state, horizontal scroll)
  * - Editorial idea cards with --ui-hero gradient header bands
  * - Destination cards with city name overlaid on gradient header
- * - Whole-trip handoff inside a --ui-hero panel at the bottom
+ * - Flight search handoff inside a --ui-hero panel at the bottom
  * - Guided mode (active filter): next steps promoted above the main grid
  * - URL params ?theme=<key>, ?idea=<key>, ?destination=<key> all functional
  */
@@ -73,18 +73,6 @@ const buildDestSteps = (dest: SampleDestination): SampleNextStep[] => [
     cta: 'Search flights',
   },
   {
-    title: `${dest.name} hotels`,
-    description: `Browse accommodation options for ${dest.name} before fixing dates.`,
-    href: dest.hotelHref,
-    cta: 'Browse hotels',
-  },
-  {
-    title: `Car rentals in ${dest.name}`,
-    description: 'Keep local transport optional with destination-aligned rental paths.',
-    href: dest.carHref,
-    cta: 'Explore rentals',
-  },
-  {
     title: `${dest.name} guide`,
     description: 'Use destination content to align neighborhood and planning tradeoffs.',
     href: dest.guideHref,
@@ -115,8 +103,8 @@ export const ExploreSample = component$(() => {
     activeIdea?.nextStepsIntro ??
     activeTheme?.nextStepsIntro ??
     (activeDestination
-      ? `Use ${activeDestination.name} as the planning anchor, then branch into flights, hotels, and car rentals.`
-      : 'Start with one vertical, then expand into hotels, flights, and rentals as your plan takes shape.')
+      ? `Use ${activeDestination.name} as the planning anchor, then search flights.`
+      : 'Start with a flight search, or pick a destination first.')
 
   const nextSteps: SampleNextStep[] =
     activeIdea?.nextSteps ??
@@ -132,7 +120,7 @@ export const ExploreSample = component$(() => {
   const popularDescription =
     activeIdea?.popularDescription ??
     activeTheme?.popularDescription ??
-    'Jump into places that pair well with flexible planning and multi-vertical booking.'
+    'Jump into places that pair well with flexible planning.'
 
   const prioritySlugs =
     activeIdea?.destinationSlugs ??
@@ -154,7 +142,7 @@ export const ExploreSample = component$(() => {
     : 'Discover where to go next'
   const heroSubtitle = isGuidedMode
     ? 'Use the suggested next steps below to move from inspiration to active trip planning.'
-    : 'Browse trips by mood, season, or budget — then turn inspiration into a whole-trip plan.'
+    : 'Browse trips by mood, season, or budget — then turn inspiration into a flight search.'
 
   return (
     <div style={`background:var(--ui-bg);color:var(--ui-text);font-family:${FONT_BODY}`}>
@@ -425,22 +413,13 @@ export const ExploreSample = component$(() => {
 
                   {/* Quick links */}
                   <div class="mt-3 flex flex-wrap gap-2">
-                    {(
-                      [
-                        { label: 'Flights', href: dest.flightHref },
-                        { label: 'Hotels', href: dest.hotelHref },
-                        { label: 'Cars', href: dest.carHref },
-                      ] as const
-                    ).map(({ label, href }) => (
-                      <a
-                        key={label}
-                        href={href}
-                        class="rounded-full px-3 py-1 text-xs font-semibold transition hover:-translate-y-px focus:outline-none focus-visible:ring-2"
-                        style="background:var(--ui-surface-muted);color:var(--ui-text-secondary);border:1px solid var(--ui-border)"
-                      >
-                        {label}
-                      </a>
-                    ))}
+                    <a
+                      href={dest.flightHref}
+                      class="rounded-full px-3 py-1 text-xs font-semibold transition hover:-translate-y-px focus:outline-none focus-visible:ring-2"
+                      style="background:var(--ui-surface-muted);color:var(--ui-text-secondary);border:1px solid var(--ui-border)"
+                    >
+                      Flights
+                    </a>
                   </div>
 
                   {/* Primary action + Use in Explore */}
@@ -483,7 +462,7 @@ export const ExploreSample = component$(() => {
         </section>
       ) : null}
 
-      {/* ── Whole-trip handoff ────────────────────────────────────────────── */}
+      {/* ── Flight search handoff ─────────────────────────────────────────── */}
       <section class="mx-auto mb-16 mt-14 max-w-6xl px-4">
         <div
           class="relative isolate overflow-hidden rounded-[var(--ui-radius-lg)] px-6 py-10 md:px-10"
@@ -506,15 +485,14 @@ export const ExploreSample = component$(() => {
             class="mt-2 text-balance text-2xl font-bold md:text-3xl"
             style={`color:#fff;font-family:${FONT_DISPLAY}`}
           >
-            Turn inspiration into a whole-trip plan
+            Turn inspiration into a flight search
           </h2>
 
           <p class="mt-2 max-w-[56ch] text-sm leading-relaxed" style="color:rgba(255,255,255,0.8)">
-            Pick a vertical to start — flights, hotels, or car rentals. Each opens a full
-            search experience with filters, transparent totals, and clear policies.
+            Flight search opens with filters, transparent totals, and clear policies.
           </p>
 
-          <div class="mt-6 grid gap-3 sm:grid-cols-3">
+          <div class="mt-6 grid gap-3 sm:grid-cols-2">
             {(
               [
                 {
@@ -523,14 +501,9 @@ export const ExploreSample = component$(() => {
                   sub: 'Routes, schedules, and nonstop options',
                 },
                 {
-                  label: 'Browse Hotels',
-                  href: '/hotels',
-                  sub: 'Destination-aware stays with clear totals',
-                },
-                {
-                  label: 'Compare Cars',
-                  href: '/car-rentals',
-                  sub: 'Flexible pickup dates and vehicle classes',
+                  label: 'Browse Destinations',
+                  href: '/destinations',
+                  sub: 'Destination guides',
                 },
               ] as const
             ).map(({ label, href, sub }) => (

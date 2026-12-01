@@ -1,7 +1,5 @@
 import type { ParsedInventoryId } from '~/lib/inventory/inventory-id'
-import { resolveCarInventory } from '~/lib/inventory/resolvers/resolveCarInventory'
 import { resolveFlightInventory } from '~/lib/inventory/resolvers/resolveFlightInventory'
-import { resolveHotelInventory } from '~/lib/inventory/resolvers/resolveHotelInventory'
 import { getProvider } from '~/lib/providers/providerRegistry'
 import type {
   InventoryProviderResolvers,
@@ -10,21 +8,11 @@ import type {
 } from '~/types/inventory'
 
 export const DEFAULT_INVENTORY_PROVIDER_RESOLVERS: InventoryProviderResolvers = {
-  hotel: resolveHotelInventory,
   flight: resolveFlightInventory,
-  car: resolveCarInventory,
 }
 
 const normalizeProviderName = (value: string | null | undefined) =>
   String(value || '').trim().toLowerCase()
-
-const readParsedInventoryProvider = (parsedInventory: ParsedInventoryId) => {
-  if (parsedInventory.vertical === 'hotel') {
-    return parsedInventory.provider
-  }
-
-  return null
-}
 
 const resolveWithResolverOverride = async (
   input: ResolveInventoryRecordInput & {
@@ -37,34 +25,10 @@ const resolveWithResolverOverride = async (
   result: ResolvedInventoryRecord | null
 }> => {
   try {
-    if (input.parsedInventory.vertical === 'hotel' && input.resolvers?.hotel) {
-      return {
-        matched: true,
-        result: await input.resolvers.hotel({
-          inventoryId: input.inventoryId,
-          parsedInventory: input.parsedInventory,
-          providerInventoryId: input.providerInventoryId,
-          checkedAt: input.checkedAt,
-        }),
-      }
-    }
-
-    if (input.parsedInventory.vertical === 'flight' && input.resolvers?.flight) {
+    if (input.resolvers?.flight) {
       return {
         matched: true,
         result: await input.resolvers.flight({
-          inventoryId: input.inventoryId,
-          parsedInventory: input.parsedInventory,
-          providerInventoryId: input.providerInventoryId,
-          checkedAt: input.checkedAt,
-        }),
-      }
-    }
-
-    if (input.parsedInventory.vertical === 'car' && input.resolvers?.car) {
-      return {
-        matched: true,
-        result: await input.resolvers.car({
           inventoryId: input.inventoryId,
           parsedInventory: input.parsedInventory,
           providerInventoryId: input.providerInventoryId,
@@ -95,15 +59,11 @@ const resolveWithRegisteredProvider = async (
   result: ResolvedInventoryRecord | null
 }> => {
   const requestedProvider = normalizeProviderName(input.provider)
-  const parsedInventoryProvider = normalizeProviderName(
-    readParsedInventoryProvider(input.parsedInventory),
-  )
   // Saved items often carry a display label (e.g. the airline) rather than a
   // registered provider key; fall back to the vertical's active provider so
   // they revalidate against the configured inventory source.
   const provider =
     (requestedProvider ? getProvider(requestedProvider) : null) ||
-    (parsedInventoryProvider ? getProvider(parsedInventoryProvider) : null) ||
     getProvider(input.parsedInventory.vertical)
 
   if (!provider) {
@@ -167,25 +127,7 @@ export const resolveInventoryViaProvider = async (
   }
 
   try {
-    if (input.parsedInventory.vertical === 'hotel') {
-      return await resolvers.hotel({
-        inventoryId: input.inventoryId,
-        parsedInventory: input.parsedInventory,
-        providerInventoryId: input.providerInventoryId,
-        checkedAt: input.checkedAt,
-      })
-    }
-
-    if (input.parsedInventory.vertical === 'flight') {
-      return await resolvers.flight({
-        inventoryId: input.inventoryId,
-        parsedInventory: input.parsedInventory,
-        providerInventoryId: input.providerInventoryId,
-        checkedAt: input.checkedAt,
-      })
-    }
-
-    return await resolvers.car({
+    return await resolvers.flight({
       inventoryId: input.inventoryId,
       parsedInventory: input.parsedInventory,
       providerInventoryId: input.providerInventoryId,

@@ -9,7 +9,7 @@
  * The real flight search is injected via the `searchCard` prop (the route wires
  * the genuine FlightsSearchCard with loader-prefilled values), so submissions
  * follow the real canonical flight search flow. The card's inner controls keep
- * their existing styling (shared with home/hotels/cars search cards); this
+ * their existing styling (shared with the home search card); this
  * component supplies the `--ui-*` frame around it. See
  * docs/ui-redesign/FLIGHTS_LANDING_IMPLEMENTATION.md.
  *
@@ -374,7 +374,7 @@ const FareClarity = component$(() => (
 ));
 
 /* ------------------------------------------------------------------ */
-/* Whole-trip handoff                                                 */
+/* Destination handoff                                                */
 /* ------------------------------------------------------------------ */
 
 const WholeTripHandoff = component$(() => (
@@ -383,10 +383,10 @@ const WholeTripHandoff = component$(() => (
     style="border-top:1px solid var(--ui-divider)"
   >
     <h2 class="text-xl font-bold" style={`color:var(--ui-text);font-family:${HEADING_FONT}`}>
-      Got the flight? Build the rest.
+      Got the flight? Plan what's next.
     </h2>
     <p class="mt-1 max-w-[60ch] text-sm" style="color:var(--ui-text-muted)">
-      Flights are the start. Add a stay, a car, and a plan — all in one place.
+      Browse destination guides for ideas on where you're headed.
     </p>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-3">

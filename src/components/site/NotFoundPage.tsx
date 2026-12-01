@@ -48,8 +48,6 @@ export const NotFoundPage = component$(() => {
 })
 
 const NOT_FOUND_NAV = [
-  { label: 'Hotels', href: '/hotels' },
   { label: 'Flights', href: '/flights' },
-  { label: 'Car Rentals', href: '/car-rentals' },
   { label: 'Destinations', href: '/destinations' },
 ] as const

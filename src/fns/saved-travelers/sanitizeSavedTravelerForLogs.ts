@@ -31,7 +31,6 @@ export const sanitizeSavedTravelerForLogs = (
     issuingCountry: traveler.issuingCountry?.toUpperCase() || null,
     knownTravelerNumber: maskText(traveler.knownTravelerNumber),
     redressNumber: maskText(traveler.redressNumber),
-    driverAge: traveler.driverAge,
     label: traveler.label ? REDACTED : null,
     isDefault: traveler.isDefault,
     createdAt: traveler.createdAt,

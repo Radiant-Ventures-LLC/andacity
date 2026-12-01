@@ -57,7 +57,7 @@ export const SampleMobileShell = component$((props: { open?: boolean }) => (
         <h4 class="max-w-[16ch] text-xl font-bold leading-tight text-white" style="font-family:'Lexend Variable',var(--system-font-family)">
           Find better trips
         </h4>
-        <p class="mt-1 text-[12px] text-white/85">Flights · Hotels · Cars · Explore</p>
+        <p class="mt-1 text-[12px] text-white/85">Flights · Explore · Destinations</p>
       </div>
     </div>
 

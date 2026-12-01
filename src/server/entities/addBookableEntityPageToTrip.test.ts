@@ -16,8 +16,8 @@ const searchEntityModule: typeof import("~/lib/search/search-entity.ts") =
 const helperModule: typeof import("./addBookableEntityPageToTrip.ts") =
   await import(new URL("./addBookableEntityPageToTrip.ts", import.meta.url).href);
 
-const { buildHotelEntityHref, parseBookableEntityRouteForVertical } = routingModule;
-const { toBookableEntity, toHotelSearchEntity } = searchEntityModule;
+const { buildFlightEntityHref, parseBookableEntityRouteForVertical } = routingModule;
+const { toBookableEntity, toFlightSearchEntity } = searchEntityModule;
 const {
   AddBookableEntityToTripError,
   addBookableEntityPageToTrip,
@@ -25,33 +25,29 @@ const {
 
 const NOW = "2026-03-16T18:30:00.000Z";
 
-const buildHotelEntity = (): BookableEntity =>
+const buildFlightEntity = (): BookableEntity =>
   toBookableEntity(
-    toHotelSearchEntity(
+    toFlightSearchEntity(
       {
-        inventoryId: 555,
-        slug: "ace-hotel",
-        name: "Ace Hotel",
-        neighborhood: "Downtown",
-        stars: 4,
-        rating: 8.7,
-        reviewCount: 412,
-        priceFrom: 249,
+        itineraryId: 321,
+        airline: "Delta",
+        airlineCode: "DL",
+        flightNumber: "123",
+        serviceDate: "2026-04-01",
+        origin: "New York (JFK)",
+        destination: "Los Angeles (LAX)",
+        originCode: "JFK",
+        destinationCode: "LAX",
+        stops: 0,
+        duration: "6h 5m",
+        cabinClass: "economy",
+        fareCode: "Y",
+        price: 399,
         currency: "USD",
-        image: "/img/hotel.jpg",
       },
       {
-        checkInDate: "2026-04-01",
-        checkOutDate: "2026-04-05",
-        occupancy: 2,
-        roomType: "king-room",
-        providerName: "hotel-test-provider",
-        providerOfferId: "ace-flex-king",
-        ratePlanId: "flex-king",
-        ratePlan: "Flexible",
-        boardType: "breakfast",
-        cancellationPolicy: "free-cancel",
-        priceAmountCents: 99600,
+        departDate: "2026-04-01",
+        priceAmountCents: 39900,
         snapshotTimestamp: NOW,
       },
     ),
@@ -61,11 +57,11 @@ const buildResolvedPage = (
   entity: BookableEntity,
 ): Extract<BookableEntityPageLoadResult, { kind: "resolved" }> => ({
   kind: "resolved",
-  vertical: "hotel",
+  vertical: "flight",
   status: 200,
   route: parseBookableEntityRouteForVertical(
-    "hotel",
-    buildHotelEntityHref(entity),
+    "flight",
+    buildFlightEntityHref(entity),
   ) as ParsedBookableEntityRoute,
   entity,
   resolution: {
@@ -76,7 +72,7 @@ const buildResolvedPage = (
 
 const buildTrip = (overrides: Partial<TripDetails> = {}): TripDetails => ({
   id: 7,
-  name: "Trip for Ace Hotel",
+  name: "Trip for Delta 123",
   status: "draft",
   itemCount: 0,
   startDate: null,
@@ -136,26 +132,21 @@ const buildTrip = (overrides: Partial<TripDetails> = {}): TripDetails => ({
     },
     issues: [],
   },
-  bundling: {
-    generatedAt: NOW,
-    gaps: [],
-    suggestions: [],
-  },
   items: [],
   ...overrides,
 });
 
 test("creates a persisted trip when no explicit trip context is present", async () => {
-  const entity = buildHotelEntity();
-  const createdTrip = buildTrip({ id: 10, name: "Trip for Ace Hotel" });
+  const entity = buildFlightEntity();
+  const createdTrip = buildTrip({ id: 10, name: "Trip for Delta 123" });
   const updatedTrip = buildTrip({ id: 10, itemCount: 1 });
   let capturedCreateName: string | undefined;
   let capturedTripId: number | null = null;
 
   const result = await addBookableEntityPageToTrip(
     {
-      vertical: "hotel",
-      route: buildHotelEntityHref(entity),
+      vertical: "flight",
+      route: buildFlightEntityHref(entity),
     },
     {
       dependencies: {
@@ -175,20 +166,20 @@ test("creates a persisted trip when no explicit trip context is present", async 
   assert.equal(result.trip.id, 10);
   assert.equal(result.tripResolution, "created_trip");
   assert.equal(result.duplicatePolicy, "ignore_existing");
-  assert.equal(capturedCreateName, "Trip for Ace Hotel");
+  assert.equal(capturedCreateName, "Trip for Delta 123");
   assert.equal(capturedTripId, 10);
 });
 
 test("reuses the requested persisted trip when trip context is provided", async () => {
-  const entity = buildHotelEntity();
+  const entity = buildFlightEntity();
   const requestedTrip = buildTrip({ id: 42, name: "Spring planning trip" });
   const updatedTrip = buildTrip({ id: 42, itemCount: 1 });
   let capturedTripId: number | null = null;
 
   const result = await addBookableEntityPageToTrip(
     {
-      vertical: "hotel",
-      route: buildHotelEntityHref(entity),
+      vertical: "flight",
+      route: buildFlightEntityHref(entity),
       preferredTripId: 42,
     },
     {
@@ -213,14 +204,14 @@ test("reuses the requested persisted trip when trip context is provided", async 
 });
 
 test("surfaces add-time unavailability before the trip mutation runs", async () => {
-  const entity = buildHotelEntity();
+  const entity = buildFlightEntity();
 
   await assert.rejects(
     () =>
       addBookableEntityPageToTrip(
         {
-          vertical: "hotel",
-          route: buildHotelEntityHref(entity),
+          vertical: "flight",
+          route: buildFlightEntityHref(entity),
         },
         {
           dependencies: {
@@ -242,14 +233,14 @@ test("surfaces add-time unavailability before the trip mutation runs", async () 
 });
 
 test("fails clearly when explicit trip context points to a missing trip", async () => {
-  const entity = buildHotelEntity();
+  const entity = buildFlightEntity();
 
   await assert.rejects(
     () =>
       addBookableEntityPageToTrip(
         {
-          vertical: "hotel",
-          route: buildHotelEntityHref(entity),
+          vertical: "flight",
+          route: buildFlightEntityHref(entity),
           preferredTripId: 999,
         },
         {

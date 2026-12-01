@@ -40,12 +40,6 @@ export const toNullablePhone = (value: unknown) => {
   return text.replace(/\s+/g, " ");
 };
 
-export const toNullablePositiveInteger = (value: unknown) => {
-  if (value == null || value === "") return null;
-  const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
-};
-
 export const normalizeTimestamp = (value: Date | string | null | undefined) => {
   const parsed =
     value instanceof Date ? value : value ? new Date(value) : new Date();
@@ -118,7 +112,6 @@ export const withProfileDefaults = (
     issuingCountry: toNullableText(value.issuingCountry),
     knownTravelerNumber: toNullableText(value.knownTravelerNumber),
     redressNumber: toNullableText(value.redressNumber),
-    driverAge: toNullablePositiveInteger(value.driverAge),
     createdAt: normalizeTimestamp(value.createdAt || now),
     updatedAt: normalizeTimestamp(value.updatedAt || now),
   };

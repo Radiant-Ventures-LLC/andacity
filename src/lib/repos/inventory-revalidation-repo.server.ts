@@ -1,13 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 import { getDb } from '~/lib/db/client.server'
-import {
-  carInventory,
-  flightFares,
-  flightItineraries,
-  hotelAvailabilitySnapshots,
-} from '~/lib/db/schema'
+import { flightFares, flightItineraries } from '~/lib/db/schema'
 
-export type InventoryRevalidationItemType = 'hotel' | 'car' | 'flight'
+export type InventoryRevalidationItemType = 'flight'
 
 export type InventoryRevalidationResult = {
   itemType: InventoryRevalidationItemType
@@ -42,53 +37,6 @@ export async function revalidateInventoryFreshness(input: {
   const checkedAtDate = new Date()
   const checkedAt = checkedAtDate.toISOString()
   const db = getDb()
-
-  if (input.itemType === 'hotel') {
-    const updatedRows = await db
-      .update(hotelAvailabilitySnapshots)
-      .set({
-        snapshotAt: checkedAtDate,
-      })
-      .where(
-        and(
-          inArray(hotelAvailabilitySnapshots.hotelId, inventoryIds),
-          eq(hotelAvailabilitySnapshots.snapshotSource, 'seed'),
-        ),
-      )
-      .returning({
-        inventoryId: hotelAvailabilitySnapshots.hotelId,
-      })
-
-    const foundIds = new Set(updatedRows.map((row) => row.inventoryId))
-
-    return {
-      itemType: input.itemType,
-      checkedAt,
-      revalidatedCount: foundIds.size,
-      missingIds: inventoryIds.filter((id) => !foundIds.has(id)),
-    }
-  }
-
-  if (input.itemType === 'car') {
-    const updatedRows = await db
-      .update(carInventory)
-      .set({
-        updatedAt: checkedAtDate,
-      })
-      .where(inArray(carInventory.id, inventoryIds))
-      .returning({
-        inventoryId: carInventory.id,
-      })
-
-    const foundIds = new Set(updatedRows.map((row) => row.inventoryId))
-
-    return {
-      itemType: input.itemType,
-      checkedAt,
-      revalidatedCount: foundIds.size,
-      missingIds: inventoryIds.filter((id) => !foundIds.has(id)),
-    }
-  }
 
   const updatedItineraries = await db
     .update(flightItineraries)

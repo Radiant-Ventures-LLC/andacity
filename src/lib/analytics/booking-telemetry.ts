@@ -3,13 +3,7 @@ const BOOKING_TELEMETRY_DOM_EVENT = "andacity:booking-telemetry";
 const BOOKING_TELEMETRY_QUEUE_KEY = "__andacityTelemetryQueue";
 const BOOKING_STAGE_PREFIX = "andacity:booking-stage";
 
-export const BOOKING_VERTICALS = [
-  "hotels",
-  "cars",
-  "flights",
-  "trips",
-  "bundles",
-] as const;
+export const BOOKING_VERTICALS = ["flights", "trips"] as const;
 
 export type BookingVertical = (typeof BOOKING_VERTICALS)[number];
 
@@ -17,7 +11,6 @@ export const BOOKING_TELEMETRY_EVENTS = [
   "booking_search_result_opened",
   "booking_add_to_trip_started",
   "booking_add_to_trip_completed",
-  "booking_bundle_decision",
   "booking_filter_toggled",
   "booking_filters_cleared",
   "booking_filter_panel_toggled",

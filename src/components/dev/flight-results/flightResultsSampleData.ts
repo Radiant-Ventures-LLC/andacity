@@ -253,30 +253,3 @@ export const SAMPLE_FARE_TIERS: { tier: string; relative: number; includes: stri
   { tier: "Main", relative: 0.5, includes: "Seat choice + carry-on" },
   { tier: "Comfort+", relative: 0.72, includes: "Extra legroom + checked bag" },
 ];
-
-/** Whole-trip handoff after choosing a flight. All real, valid routes. */
-export const SAMPLE_TRIP_HANDOFF: {
-  title: string;
-  body: string;
-  cta: string;
-  href: string;
-}[] = [
-  {
-    title: "Stay in Miami",
-    body: "Hotels that match your flight dates, with transparent total prices.",
-    cta: "Browse Miami hotels",
-    href: "/hotels/in/miami",
-  },
-  {
-    title: "Add a car",
-    body: "Pick up at MIA and keep the whole trip in one place.",
-    cta: "Browse car rentals",
-    href: "/car-rentals",
-  },
-  {
-    title: "Plan what to do",
-    body: "Explore Miami ideas and nearby destinations.",
-    cta: "Explore destinations",
-    href: "/destinations",
-  },
-];

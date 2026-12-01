@@ -5,14 +5,6 @@ import path from "node:path";
 import { getTopTravelCities } from "../../src/seed/cities/top-100.js";
 import { resolveSeedConfig } from "../../src/seed/config/seed-config.js";
 import {
-  generateHotelsForCity,
-  generateHotelsInventory,
-} from "../../src/seed/generators/generate-hotels.js";
-import {
-  generateCarRentalsForCity,
-  generateCarRentalsInventory,
-} from "../../src/seed/generators/generate-cars.js";
-import {
   generateFlightsForRoute,
   getFlightPairingCountByCity,
   getFlightPairingsForCity,
@@ -20,6 +12,7 @@ import {
 } from "../../src/seed/generators/generate-flights.js";
 
 const DEFAULT_OUT_DIR = path.resolve(process.cwd(), "seed/output");
+const GENERATE_VERTICALS = ["all", "cities", "flights"];
 
 const parseArgs = (argv) => {
   const args = {
@@ -93,6 +86,12 @@ const parseArgs = (argv) => {
     }
   }
 
+  if (!GENERATE_VERTICALS.includes(args.vertical)) {
+    throw new Error(
+      `Unsupported --vertical "${args.vertical}". The generator only writes cities and flights: use ${GENERATE_VERTICALS.map((v) => `--vertical ${v}`).join(", ")}.`,
+    );
+  }
+
   return args;
 };
 
@@ -123,76 +122,6 @@ const writeCities = async (outDir, config) => {
   });
 
   return { cities: cities.length };
-};
-
-const writeHotels = async (outDir, options = {}) => {
-  const cities = getTopTravelCities();
-  const filteredCities = options.city
-    ? cities.filter((city) => city.slug === options.city)
-    : cities;
-
-  let hotelsWritten = 0;
-
-  for (const city of filteredCities) {
-    const hotels = generateHotelsForCity(city, {
-      seedConfig: options.seedConfig,
-    });
-    hotelsWritten += hotels.length;
-
-    await writeJson(path.join(outDir, `hotels/${city.slug}.json`), {
-      city: {
-        slug: city.slug,
-        name: city.name,
-        country: city.country,
-        region: city.region,
-      },
-      count: hotels.length,
-      hotels,
-    });
-  }
-
-  return {
-    cityFiles: filteredCities.length,
-    hotels: hotelsWritten,
-    totalHotelsInMemory: generateHotelsInventory({
-      seedConfig: options.seedConfig,
-    }).length,
-  };
-};
-
-const writeCars = async (outDir, options = {}) => {
-  const cities = getTopTravelCities();
-  const filteredCities = options.city
-    ? cities.filter((city) => city.slug === options.city)
-    : cities;
-
-  let rentalsWritten = 0;
-
-  for (const city of filteredCities) {
-    const rentals = generateCarRentalsForCity(city, {
-      seedConfig: options.seedConfig,
-    });
-    rentalsWritten += rentals.length;
-
-    await writeJson(path.join(outDir, `cars/${city.slug}.json`), {
-      city: {
-        slug: city.slug,
-        name: city.name,
-        country: city.country,
-        region: city.region,
-      },
-      count: rentals.length,
-      rentals,
-    });
-  }
-
-  return {
-    cityFiles: filteredCities.length,
-    rentals: rentalsWritten,
-    totalRentalsInMemory: generateCarRentalsInventory({
-      seedConfig: options.seedConfig,
-    }).length,
-  };
 };
 
 const writeFlights = async (outDir, options = {}) => {
@@ -292,20 +221,6 @@ const run = async () => {
 
   if (args.vertical === "all" || args.vertical === "cities") {
     result.steps.cities = await writeCities(args.outDir, seedConfig);
-  }
-
-  if (args.vertical === "all" || args.vertical === "hotels") {
-    result.steps.hotels = await writeHotels(args.outDir, {
-      city: args.city,
-      seedConfig,
-    });
-  }
-
-  if (args.vertical === "all" || args.vertical === "cars") {
-    result.steps.cars = await writeCars(args.outDir, {
-      city: args.city,
-      seedConfig,
-    });
   }
 
   if (args.vertical === "all" || args.vertical === "flights") {

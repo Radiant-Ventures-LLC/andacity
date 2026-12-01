@@ -31,7 +31,6 @@ const mapCheckoutTravelerProfileRow = (
     issuingCountry: row.issuingCountry,
     knownTravelerNumber: row.knownTravelerNumber,
     redressNumber: row.redressNumber,
-    driverAge: row.driverAge,
     createdAt: normalizeTimestamp(row.createdAt),
     updatedAt: normalizeTimestamp(row.updatedAt),
   });

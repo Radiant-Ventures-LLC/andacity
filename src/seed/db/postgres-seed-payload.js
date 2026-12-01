@@ -1,8 +1,6 @@
 // @ts-nocheck
 import { SEED_CONFIG } from "../config/seed-config.js";
 import { getTopTravelCities, findTopTravelCity } from "../cities/top-100.js";
-import { generateHotelsForCity } from "../generators/generate-hotels.js";
-import { generateCarRentalsForCity } from "../generators/generate-cars.js";
 import {
   generateFlightsForRoute,
   getFlightPairingsForCity,
@@ -15,19 +13,6 @@ const TABLE_KEYS = [
   "regions",
   "cities",
   "airports",
-  "hotel_brands",
-  "hotels",
-  "hotel_images",
-  "hotel_amenities",
-  "hotel_amenity_links",
-  "hotel_offers",
-  "hotel_availability_snapshots",
-  "car_providers",
-  "car_vehicle_classes",
-  "car_locations",
-  "car_inventory",
-  "car_inventory_images",
-  "car_offers",
   "airlines",
   "flight_routes",
   "flight_itineraries",
@@ -62,24 +47,6 @@ const toAirportCode = (value) => {
 
 const airportNameFromCode = (cityName, code) => {
   return `${cityName} ${code} Airport`;
-};
-
-const deriveHotelBrand = (hotelName) => {
-  const parts = String(hotelName || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-
-  if (parts.length <= 1) return String(hotelName || "").trim();
-  return parts.slice(0, parts.length - 1).join(" ");
-};
-
-const deriveCarPickupType = (pickupArea) => {
-  return String(pickupArea || "")
-    .toLowerCase()
-    .includes("airport")
-    ? "airport"
-    : "city";
 };
 
 const toFlightDurationMinutes = (flight) => {
@@ -188,210 +155,6 @@ const collectGeography = (collector, cityList) => {
         longitude: city.lng,
         timezone: timezoneForCity(city.slug),
         isPrimary: index === 0,
-      });
-    }
-  }
-};
-
-const collectHotelsForCity = (collector, city, hotels) => {
-  for (const hotel of hotels) {
-    const brandName = deriveHotelBrand(hotel.name);
-    const brandSlug = slugify(brandName);
-
-    collector.add("hotel_brands", brandSlug, {
-      slug: brandSlug,
-      name: brandName,
-    });
-
-    collector.add("hotels", hotel.slug, {
-      seedKey: hotel.seedMeta?.id || `hotel:${hotel.slug}`,
-      slug: hotel.slug,
-      citySlug: city.slug,
-      brandSlug,
-      name: hotel.name,
-      neighborhood: hotel.neighborhood,
-      propertyType: hotel.propertyType || "hotel",
-      addressLine: hotel.addressLine,
-      latitude: null,
-      longitude: null,
-      stars: hotel.stars,
-      rating: hotel.rating,
-      reviewCount: hotel.reviewCount,
-      summary: hotel.summary,
-      currencyCode: hotel.currency,
-      fromNightlyCents: toCentAmount(hotel.fromNightly),
-      freeCancellation: !!hotel.policies?.freeCancellation,
-      payLater: !!hotel.policies?.payLater,
-      noResortFees: !!hotel.policies?.noResortFees,
-      checkInTime: hotel.policies?.checkInTime || null,
-      checkOutTime: hotel.policies?.checkOutTime || null,
-      cancellationBlurb: hotel.policies?.cancellationBlurb || null,
-      paymentBlurb: hotel.policies?.paymentBlurb || null,
-      feesBlurb: hotel.policies?.feesBlurb || null,
-      featuredRank: null,
-    });
-
-    for (const [index, imageUrl] of (hotel.images || []).entries()) {
-      const url = String(imageUrl || "").trim();
-      if (!url) continue;
-
-      collector.add("hotel_images", `${hotel.slug}:${index}`, {
-        hotelSlug: hotel.slug,
-        url,
-        altText: `${hotel.name} image ${index + 1}`,
-        sortOrder: index,
-      });
-    }
-
-    for (const amenityLabel of hotel.amenities || []) {
-      const slug = slugify(amenityLabel);
-      if (!slug) continue;
-
-      collector.add("hotel_amenities", slug, {
-        slug,
-        label: amenityLabel,
-      });
-
-      collector.add("hotel_amenity_links", `${hotel.slug}:${slug}`, {
-        hotelSlug: hotel.slug,
-        amenitySlug: slug,
-      });
-    }
-
-    for (const room of hotel.rooms || []) {
-      const offerCode = String(room.id || "").trim() || slugify(room.name);
-      if (!offerCode) continue;
-
-      collector.add("hotel_offers", `${hotel.slug}:${offerCode}`, {
-        hotelSlug: hotel.slug,
-        externalOfferId: offerCode,
-        name: room.name,
-        sleeps: room.sleeps,
-        beds: room.beds,
-        sizeSqft: room.sizeSqft,
-        priceNightlyCents: toCentAmount(room.priceFrom),
-        currencyCode: hotel.currency,
-        refundable: !!room.refundable,
-        payLater: !!room.payLater,
-        badges: room.badges || [],
-        features: room.features || [],
-      });
-    }
-
-    if (hotel.availability) {
-      collector.add("hotel_availability_snapshots", hotel.slug, {
-        hotelSlug: hotel.slug,
-        snapshotSource: "seed",
-        checkInStart: hotel.availability.checkInStart,
-        checkInEnd: hotel.availability.checkInEnd,
-        minNights: hotel.availability.minNights,
-        maxNights: hotel.availability.maxNights,
-        blockedWeekdays: hotel.availability.blockedWeekdays || [],
-      });
-    }
-  }
-};
-
-const collectCarsForCity = (collector, city, rentals) => {
-  for (const rental of rentals) {
-    const providerSlug = slugify(rental.name);
-    const pickupType = deriveCarPickupType(rental.pickupArea);
-    const locationSeedKey = `${city.slug}:${pickupType}:${slugify(rental.pickupArea)}`;
-    const airportIata =
-      pickupType === "airport" ? toAirportCode(rental.pickupArea) : null;
-
-    collector.add("car_providers", providerSlug, {
-      slug: providerSlug,
-      name: rental.name,
-    });
-
-    collector.add("car_locations", locationSeedKey, {
-      seedKey: locationSeedKey,
-      citySlug: city.slug,
-      airportIata,
-      locationType: pickupType,
-      name: rental.pickupArea,
-      addressLine: rental.pickupAddressLine,
-      latitude: null,
-      longitude: null,
-    });
-
-    collector.add("car_inventory", rental.slug, {
-      seedKey: rental.seedMeta?.id || `car:${rental.slug}`,
-      slug: rental.slug,
-      providerSlug,
-      citySlug: city.slug,
-      locationSeedKey,
-      rating: rental.rating,
-      reviewCount: rental.reviewCount,
-      summary: rental.summary,
-      currencyCode: rental.currency,
-      fromDailyCents: toCentAmount(rental.fromDaily),
-      freeCancellation: !!rental.policies?.freeCancellation,
-      payAtCounter: !!rental.policies?.payAtCounter,
-      securityDepositRequired: !!rental.policies?.securityDepositRequired,
-      minDriverAge: rental.policies?.minDriverAge || 21,
-      fuelPolicy: rental.policies?.fuelPolicy || "Full-to-full",
-      cancellationBlurb: rental.policies?.cancellationBlurb || null,
-      paymentBlurb: rental.policies?.paymentBlurb || null,
-      feesBlurb: rental.policies?.feesBlurb || null,
-      depositBlurb: rental.policies?.depositBlurb || null,
-      inclusions: rental.inclusions || [],
-      availabilityStart:
-        rental.availability?.pickupStart || SEED_CONFIG.availabilityAnchorDate,
-      availabilityEnd:
-        rental.availability?.pickupEnd || SEED_CONFIG.availabilityAnchorDate,
-      minDays: rental.availability?.minDays || 1,
-      maxDays: rental.availability?.maxDays || 30,
-      blockedWeekdays: rental.availability?.blockedWeekdays || [],
-      score: rental.seedMeta?.score ?? null,
-    });
-
-    for (const [index, imageUrl] of (rental.images || []).entries()) {
-      const url = String(imageUrl || "").trim();
-      if (!url) continue;
-
-      collector.add("car_inventory_images", `${rental.slug}:${index}`, {
-        inventorySlug: rental.slug,
-        url,
-        sortOrder: index,
-      });
-    }
-
-    for (const offer of rental.offers || []) {
-      const classKeyFromId = String(offer.id || "").replace(/-\d+$/, "");
-      const classKey = slugify(classKeyFromId || offer.category || offer.name);
-      const transmission =
-        normalizeToken(offer.transmission) === "manual"
-          ? "manual"
-          : "automatic";
-
-      collector.add("car_vehicle_classes", classKey, {
-        key: classKey,
-        category: offer.category,
-        seats: offer.seats,
-        doors: offer.doors,
-        bagsLabel: offer.bags,
-        baseDailyCents: toCentAmount(offer.priceFrom),
-      });
-
-      const offerCode = String(offer.id || "").trim() || slugify(offer.name);
-      collector.add("car_offers", `${rental.slug}:${offerCode}`, {
-        inventorySlug: rental.slug,
-        offerCode,
-        name: offer.name,
-        vehicleClassKey: classKey,
-        transmission,
-        seats: offer.seats,
-        doors: offer.doors,
-        bagsLabel: offer.bags,
-        airConditioning: offer.ac !== false,
-        priceDailyCents: toCentAmount(offer.priceFrom),
-        currencyCode: rental.currency,
-        freeCancellation: !!offer.freeCancellation,
-        payAtCounter: !!offer.payAtCounter,
-        badges: offer.badges || [],
-        features: offer.features || [],
       });
     }
   }
@@ -581,32 +344,10 @@ export const buildPostgresSeedPayload = (options = {}) => {
     vertical === "all" ||
     vertical === "cities" ||
     vertical === "geography" ||
-    vertical === "hotels" ||
-    vertical === "cars" ||
     vertical === "flights";
 
   if (includeGeography) {
     collectGeography(collector, allCities);
-  }
-
-  if (vertical === "all" || vertical === "hotels") {
-    for (const city of selectedCities) {
-      collectHotelsForCity(
-        collector,
-        city,
-        generateHotelsForCity(city, { seedConfig: config }),
-      );
-    }
-  }
-
-  if (vertical === "all" || vertical === "cars") {
-    for (const city of selectedCities) {
-      collectCarsForCity(
-        collector,
-        city,
-        generateCarRentalsForCity(city, { seedConfig: config }),
-      );
-    }
   }
 
   let flightRequests = [];

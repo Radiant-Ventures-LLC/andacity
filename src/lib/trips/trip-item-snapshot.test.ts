@@ -8,11 +8,7 @@ const tripItemSnapshotModule: typeof import('./trip-item-snapshot.ts') = await i
   new URL('./trip-item-snapshot.ts', import.meta.url).href
 )
 
-const {
-  buildCarInventoryId,
-  buildFlightInventoryId,
-  buildHotelInventoryId,
-} = inventoryIdModule
+const { buildFlightInventoryId } = inventoryIdModule
 
 const {
   TripItemSnapshotError,
@@ -20,17 +16,17 @@ const {
   normalizeTripItemSnapshotCore,
 } = tripItemSnapshotModule
 
-test('normalizes a hotel inventory snapshot and writes bounded metadata', () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'king-room',
-    occupancy: 2,
+test('normalizes a flight inventory snapshot and writes bounded metadata', () => {
+  const inventoryId = buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber: '555',
+    departDate: '2026-04-01',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
   })
 
   const snapshot = normalizeTripItemSnapshotCore({
-    itemType: 'hotel',
+    itemType: 'flight',
     inventoryId,
     snapshotPriceCents: 84900,
     snapshotCurrencyCode: 'usd',
@@ -38,7 +34,7 @@ test('normalizes a hotel inventory snapshot and writes bounded metadata', () => 
   })
 
   const metadata = buildTripItemSnapshotMetadata({
-    itemType: 'hotel',
+    itemType: 'flight',
     inventoryId,
     providerInventoryId: 555,
     metadata: {
@@ -46,8 +42,9 @@ test('normalizes a hotel inventory snapshot and writes bounded metadata', () => 
         baseAmount: 212.25,
       },
       previewCurrentPriceCents: 85900,
-      smartBundling: {
-        selectionMode: 'manual_override',
+      previewFlightServiceDate: '2026-04-01',
+      fareNotes: {
+        refundable: true,
       },
     },
   })
@@ -57,18 +54,17 @@ test('normalizes a hotel inventory snapshot and writes bounded metadata', () => 
   assert.equal(snapshot.snapshotCurrencyCode, 'USD')
   assert.equal(snapshot.snapshotTimestamp, '2026-03-12T18:45:00.000Z')
   assert.equal(metadata.providerInventoryId, 555)
-  assert.equal(metadata.hotelId, '555')
-  assert.equal(metadata.roomType, 'king-room')
-  assert.equal(metadata.occupancy, 2)
-  assert.equal(metadata.checkInDate, '2026-04-01')
-  assert.equal(metadata.checkOutDate, '2026-04-05')
+  assert.equal(metadata.carrier, 'DL')
+  assert.equal(metadata.flightNumber, '555')
+  assert.equal(metadata.serviceDate, '2026-04-01')
   assert.deepEqual(metadata.priceDisplay, {
     baseAmount: 212.25,
   })
-  assert.deepEqual(metadata.smartBundling, {
-    selectionMode: 'manual_override',
+  assert.deepEqual(metadata.fareNotes, {
+    refundable: true,
   })
   assert.equal('previewCurrentPriceCents' in metadata, false)
+  assert.equal('previewFlightServiceDate' in metadata, false)
 })
 
 test('writes normalized flight metadata from the canonical inventory id', () => {
@@ -96,38 +92,11 @@ test('writes normalized flight metadata from the canonical inventory id', () => 
   assert.equal(metadata.itineraryType, 'one-way')
 })
 
-test('writes normalized car metadata from the canonical inventory id', () => {
-  const inventoryId = buildCarInventoryId({
-    providerLocationId: 'phx-airport',
-    pickupDateTime: '2026-04-01T10:00',
-    dropoffDateTime: '2026-04-05T10:00',
-    vehicleClass: 'SUV',
-  })
-
-  const metadata = buildTripItemSnapshotMetadata({
-    itemType: 'car',
-    inventoryId,
-    providerInventoryId: 777,
-    metadata: {
-      transmission: 'Automatic',
-      seats: 5,
-    },
-  })
-
-  assert.equal(metadata.providerInventoryId, 777)
-  assert.equal(metadata.providerLocationId, 'phx-airport')
-  assert.equal(metadata.vehicleClass, 'suv')
-  assert.equal(metadata.pickupDateTime, '2026-04-01T10-00')
-  assert.equal(metadata.dropoffDateTime, '2026-04-05T10-00')
-  assert.equal(metadata.transmission, 'Automatic')
-  assert.equal(metadata.seats, 5)
-})
-
-test('rejects invalid or mismatched canonical inventory ids', () => {
+test('rejects missing, non-canonical and unsupported inventory ids', () => {
   assert.throws(
     () =>
       normalizeTripItemSnapshotCore({
-        itemType: 'hotel',
+        itemType: 'flight',
         inventoryId: '',
         snapshotPriceCents: 100,
         snapshotCurrencyCode: 'USD',
@@ -137,32 +106,10 @@ test('rejects invalid or mismatched canonical inventory ids', () => {
       error.message === 'Trip item inventoryId is required.',
   )
 
-  const flightInventoryId = buildFlightInventoryId({
-    airlineCode: 'DL',
-    flightNumber: '123',
-    departDate: '2026-04-01',
-    originCode: 'JFK',
-    destinationCode: 'LAX',
-  })
-
   assert.throws(
     () =>
       normalizeTripItemSnapshotCore({
-        itemType: 'hotel',
-        inventoryId: flightInventoryId,
-        snapshotPriceCents: 100,
-        snapshotCurrencyCode: 'USD',
-      }),
-    (error: unknown) =>
-      error instanceof TripItemSnapshotError &&
-      error.message ===
-        'Trip item inventoryId must use the "hotel:" canonical prefix for hotel items.',
-  )
-
-  assert.throws(
-    () =>
-      normalizeTripItemSnapshotCore({
-        itemType: 'car',
+        itemType: 'flight',
         inventoryId: '777',
         snapshotPriceCents: 100,
         snapshotCurrencyCode: 'USD',
@@ -170,5 +117,21 @@ test('rejects invalid or mismatched canonical inventory ids', () => {
     (error: unknown) =>
       error instanceof TripItemSnapshotError &&
       error.message === 'Trip item inventoryId "777" is not a canonical inventory ID.',
+  )
+
+  const storedLegacyInventoryId = 'hotel:555:2026-04-01:2026-04-05:king-room:2'
+
+  assert.throws(
+    () =>
+      normalizeTripItemSnapshotCore({
+        itemType: 'flight',
+        inventoryId: storedLegacyInventoryId,
+        snapshotPriceCents: 100,
+        snapshotCurrencyCode: 'USD',
+      }),
+    (error: unknown) =>
+      error instanceof TripItemSnapshotError &&
+      error.message ===
+        `Trip item inventoryId "${storedLegacyInventoryId}" is not a canonical inventory ID.`,
   )
 })

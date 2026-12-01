@@ -25,19 +25,7 @@ const hasRequiredProviderMetadata = (session: BookingSession) => {
   const metadata = session.providerMetadata
   if (!Object.keys(metadata).length) return false
 
-  if (session.vertical === 'flight') {
-    return typeof metadata.carrier === 'string' && typeof metadata.flightNumber === 'string'
-  }
-
-  if (session.vertical === 'hotel') {
-    return typeof metadata.hotelId === 'string' && typeof metadata.checkInDate === 'string'
-  }
-
-  return (
-    typeof metadata.providerLocationId === 'string' &&
-    typeof metadata.pickupDateTime === 'string' &&
-    typeof metadata.dropoffDateTime === 'string'
-  )
+  return typeof metadata.carrier === 'string' && typeof metadata.flightNumber === 'string'
 }
 
 export const isBookingSessionExpired = (

@@ -37,10 +37,6 @@ const createAssignmentIssue = (input: {
 
 const resolveMissingCountIssueCode = (group: RequiredTravelerGroup) => {
   if (group.role === "passenger") return "PASSENGER_COUNT_MISMATCH" as const;
-  if (group.role === "guest" && group.requiresPrimary) {
-    return "MISSING_PRIMARY_GUEST" as const;
-  }
-  if (group.role === "driver") return "MISSING_PRIMARY_DRIVER" as const;
   return "TRAVELER_ASSIGNMENT_MISSING" as const;
 };
 
@@ -96,11 +92,7 @@ export const validateCheckoutTravelerAssignments = (input: {
           message:
             group.role === "passenger"
               ? `${missingCount} passenger assignment${missingCount === 1 ? "" : "s"} still missing.`
-              : group.role === "driver"
-                ? "Primary driver assignment is required."
-                : group.role === "guest" && group.requiresPrimary
-                  ? "A primary hotel guest must be assigned."
-                  : `${missingCount} traveler assignment${missingCount === 1 ? "" : "s"} still missing.`,
+              : `${missingCount} traveler assignment${missingCount === 1 ? "" : "s"} still missing.`,
           checkoutItemKey: group.checkoutItemKey,
           groupId: group.id,
           role: group.role,
@@ -111,16 +103,8 @@ export const validateCheckoutTravelerAssignments = (input: {
     if (group.requiresPrimary && assignments.every((entry) => !entry.isPrimary)) {
       issues.push(
         createAssignmentIssue({
-          code:
-            group.role === "driver"
-              ? "MISSING_PRIMARY_DRIVER"
-              : group.role === "guest"
-                ? "MISSING_PRIMARY_GUEST"
-                : "TRAVELER_ASSIGNMENT_MISSING",
-          message:
-            group.role === "driver"
-              ? "A primary driver assignment is required."
-              : "A primary traveler assignment is required.",
+          code: "TRAVELER_ASSIGNMENT_MISSING",
+          message: "A primary traveler assignment is required.",
           checkoutItemKey: group.checkoutItemKey,
           groupId: group.id,
           role: group.role,

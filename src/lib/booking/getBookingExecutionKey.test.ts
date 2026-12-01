@@ -40,26 +40,25 @@ const buildCheckoutSession = (
   items: [
     {
       tripItemId: 1,
-      itemType: "hotel",
-      vertical: "hotel",
+      itemType: "flight",
+      vertical: "flight",
       entityId: 100,
       bookableEntityId: 100,
       inventory: {
-        inventoryId: "hotel:test:100",
+        inventoryId: "flight:DL:123:2026-04-10:JFK:LAX",
         providerInventoryId: 100,
-        hotelAvailabilitySnapshotId: 1,
         availability: null,
         bookableEntity: null,
         providerMetadata: {
-          provider: "hotel",
+          provider: "flight",
         },
       },
-      title: "Ace Palm Hotel",
+      title: "Delta 123",
       subtitle: null,
       imageUrl: null,
       meta: [],
       startDate: "2026-04-10",
-      endDate: "2026-04-14",
+      endDate: "2026-04-10",
       snapshotTimestamp: "2026-03-18T11:55:00.000Z",
       pricing: {
         currencyCode: "USD",
@@ -105,7 +104,7 @@ const buildPaymentSession = (
     items: [
       {
         tripItemId: 1,
-        inventoryId: "hotel:test:100",
+        inventoryId: "flight:DL:123:2026-04-10:JFK:LAX",
         totalAmountCents: 105000,
         currency: "USD",
       },

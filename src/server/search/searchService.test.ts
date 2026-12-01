@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { ProviderAdapter } from '~/lib/providers/providerAdapter'
-import type { CanonicalLocation } from '~/types/location'
 
 const cacheModule: typeof import('~/lib/search/search-cache.ts') = await import(
   new URL('../../lib/search/search-cache.ts', import.meta.url).href
@@ -15,7 +14,7 @@ const searchServiceModule: typeof import('./searchService.ts') = await import(
 )
 
 const { clearSearchCache } = cacheModule
-const { toCarSearchEntity, toFlightSearchEntity } = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 const {
   SearchExecutionError,
   clearIncrementalSearchSessions,
@@ -50,51 +49,6 @@ const buildFlightEntity = (flightNumber = '432', price = 318) =>
     {
       departDate: '2026-05-10',
       priceAmountCents: price * 100,
-      snapshotTimestamp: '2026-03-14T12:00:00.000Z',
-    },
-  )
-
-const buildAirportLocation = (airportCode = 'LAX'): CanonicalLocation => ({
-  locationId: `airport:${airportCode}`,
-  searchSlug: airportCode.toLowerCase(),
-  kind: 'airport',
-  cityId: 1,
-  airportId: 1,
-  regionId: 1,
-  citySlug: 'los-angeles-ca-us',
-  cityName: 'Los Angeles',
-  airportName: 'Los Angeles International Airport',
-  airportCode,
-  primaryAirportCode: airportCode,
-  stateOrProvinceName: 'California',
-  stateOrProvinceCode: 'CA',
-  countryName: 'United States',
-  countryCode: 'US',
-  displayName: `Los Angeles International Airport (${airportCode})`,
-})
-
-const buildCarEntity = () =>
-  toCarSearchEntity(
-    {
-      inventoryId: 777,
-      locationId: 'lax-airport',
-      slug: 'hertz-lax-standard',
-      name: 'Hertz',
-      pickupArea: 'LAX Terminal B',
-      vehicleName: 'Toyota RAV4',
-      category: 'SUV',
-      transmission: 'Automatic',
-      seats: 5,
-      priceFrom: 72,
-      currency: 'usd',
-      image: '/img/car.jpg',
-    },
-    {
-      providerLocationId: 'lax-airport',
-      pickupDateTime: '2026-05-10T10:00',
-      dropoffDateTime: '2026-05-15T10:00',
-      vehicleClass: 'suv',
-      priceAmountCents: 7200,
       snapshotTimestamp: '2026-03-14T12:00:00.000Z',
     },
   )
@@ -149,8 +103,8 @@ test('executes canonical searches through provider adapters and reuses cache hit
 test('returns structured location errors before provider execution when a canonical location cannot be resolved', async () => {
   let searchCalls = 0
   const provider: ProviderAdapter = {
-    provider: 'hotel-test-provider',
-    vertical: 'hotel',
+    provider: 'flight-test-provider',
+    vertical: 'flight',
     async search() {
       searchCalls += 1
       return []
@@ -167,10 +121,10 @@ test('returns structured location errors before provider execution when a canoni
     () =>
       executeSearchRequest(
         {
-          type: 'hotel',
-          city: 'not-a-real-supported-city',
-          checkIn: '2026-05-10',
-          checkOut: '2026-05-15',
+          type: 'flight',
+          origin: 'not-a-real-supported-city',
+          destination: 'LAX',
+          departDate: '2026-05-10',
         },
         {
           getProvider: () => provider,
@@ -188,66 +142,15 @@ test('returns structured location errors before provider execution when a canoni
   assert.equal(searchCalls, 0)
 })
 
-test('uses airport pickup dates to build canonical car cache keys and reuse car results', async () => {
-  let searchCalls = 0
-  const provider: ProviderAdapter = {
-    provider: 'car-test-provider',
-    vertical: 'car',
-    async search(params) {
-      searchCalls += 1
-      assert.equal(params.vertical, 'car')
-      assert.equal(params.pickupLocation, 'LAX')
-      assert.equal(params.dropoffLocation, 'LAX')
-      assert.equal(params.pickupDate, '2026-05-10')
-      assert.equal(params.dropoffDate, '2026-05-15')
-      assert.equal(params.departDate, '2026-05-10')
-      assert.equal(params.returnDate, '2026-05-15')
-      assert.equal(params.pickupLocationData?.airportCode, 'LAX')
-      return [buildCarEntity()]
-    },
-    async resolveInventory() {
-      return null
-    },
-    async fetchPrice() {
-      return null
-    },
-  }
-
-  const request = {
-    type: 'car' as const,
-    airport: 'LAX',
-    pickupDate: '2026-05-10',
-    dropoffDate: '2026-05-15',
-  }
-
-  const first = await executeSearchRequest(request, {
-    getProvider: () => provider,
-    resolveLocationBySearchSlug: async () => buildAirportLocation(),
-  })
-  const second = await executeSearchRequest(request, {
-    getProvider: () => provider,
-    resolveLocationBySearchSlug: async () => buildAirportLocation(),
-  })
-
-  assert.equal(first.cacheHit, false)
-  assert.equal(second.cacheHit, true)
-  assert.deepEqual(first.providers, ['car-test-provider'])
-  assert.deepEqual(second.providers, [])
-  assert.equal(first.searchKey, 'car:LAX:2026-05-10:2026-05-15')
-  assert.equal(second.searchKey, first.searchKey)
-  assert.equal(searchCalls, 1)
-  assert.deepEqual(second.results, first.results)
-})
-
 test('returns provider_unavailable when no adapter is registered for the search vertical', async () => {
   await assert.rejects(
     () =>
       executeSearchRequest(
         {
-          type: 'car',
-          airport: 'LAX',
-          pickupDate: '2026-05-10',
-          dropoffDate: '2026-05-15',
+          type: 'flight',
+          origin: 'JFK',
+          destination: 'LAX',
+          departDate: '2026-05-10',
         },
         {
           getProvider: () => null,

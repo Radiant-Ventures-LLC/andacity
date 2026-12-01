@@ -86,12 +86,6 @@ const toIsoDate = (value: unknown) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null
 }
 
-const dateTimeToIsoDate = (value: unknown) => {
-  const text = toNullableText(value)
-  if (!text) return null
-  return toIsoDate(text.slice(0, 10))
-}
-
 const toPriceQuoteAmountCents = (value: PriceQuote | null | undefined) => {
   if (!value) return null
   const amount = Number(value.amount)
@@ -115,24 +109,9 @@ const titleCaseToken = (value: string | null | undefined) => {
 }
 
 const buildTripItemMeta = (entity: BookableEntity) => {
-  if (entity.vertical === 'flight') {
-    return [
-      titleCaseToken(entity.payload.itineraryType || null),
-      titleCaseToken(entity.payload.cabinClass || null),
-    ].filter((value): value is string => Boolean(value))
-  }
-
-  if (entity.vertical === 'hotel') {
-    return [
-      toNullableText(entity.bookingContext.roomType),
-      toNullableText(entity.payload.ratePlan),
-      toNullableText(entity.payload.boardType),
-    ].filter((value): value is string => Boolean(value))
-  }
-
   return [
-    titleCaseToken(entity.bookingContext.vehicleClass),
-    titleCaseToken(entity.payload.transmissionType || null),
+    titleCaseToken(entity.payload.itineraryType || null),
+    titleCaseToken(entity.payload.cabinClass || null),
   ].filter((value): value is string => Boolean(value))
 }
 
@@ -162,40 +141,13 @@ const buildTripItemMetadata = (
     metadata.providerInventoryId = entity.payload.providerInventoryId
   }
 
-  if (entity.vertical === 'flight') {
-    const carrier = toNullableText(entity.bookingContext.carrier)
-    const cabinClass = toNullableText(entity.payload.cabinClass)
-    const fareCode = toNullableText(entity.payload.fareCode)
+  const carrier = toNullableText(entity.bookingContext.carrier)
+  const cabinClass = toNullableText(entity.payload.cabinClass)
+  const fareCode = toNullableText(entity.payload.fareCode)
 
-    if (carrier) metadata.carrier = carrier
-    if (cabinClass) metadata.cabinClass = cabinClass
-    if (fareCode) metadata.fareCode = fareCode
-  } else if (entity.vertical === 'hotel') {
-    const hotelSlug = toNullableText(entity.payload.hotelSlug)
-    const ratePlanId = toNullableText(entity.payload.ratePlanId)
-    const ratePlan = toNullableText(entity.payload.ratePlan)
-    const boardType = toNullableText(entity.payload.boardType)
-    const cancellationPolicy = toNullableText(entity.payload.cancellationPolicy)
-
-    if (hotelSlug) metadata.hotelSlug = hotelSlug
-    if (ratePlanId) metadata.ratePlanId = ratePlanId
-    if (ratePlan) metadata.ratePlan = ratePlan
-    if (boardType) metadata.boardType = boardType
-    if (cancellationPolicy) metadata.cancellationPolicy = cancellationPolicy
-    if (entity.payload.assumedStayDates) metadata.assumedStayDates = true
-    if (entity.payload.assumedOccupancy) metadata.assumedOccupancy = true
-  } else {
-    const ratePlanCode = toNullableText(entity.payload.ratePlanCode)
-    const ratePlan = toNullableText(entity.payload.ratePlan)
-    const fuelPolicy = toNullableText(entity.payload.fuelPolicy)
-    const mileagePolicy = toNullableText(entity.payload.mileagePolicy)
-
-    if (ratePlanCode) metadata.ratePlanCode = ratePlanCode
-    if (ratePlan) metadata.ratePlan = ratePlan
-    if (fuelPolicy) metadata.fuelPolicy = fuelPolicy
-    if (mileagePolicy) metadata.mileagePolicy = mileagePolicy
-    if (entity.payload.assumedRentalWindow) metadata.assumedRentalWindow = true
-  }
+  if (carrier) metadata.carrier = carrier
+  if (cabinClass) metadata.cabinClass = cabinClass
+  if (fareCode) metadata.fareCode = fareCode
 
   return metadata
 }
@@ -220,47 +172,13 @@ export const buildTripItemCandidateFromBookableEntity = (
     (entity.price.amountCents == null ? undefined : entity.price.amountCents)
   const currencyCode = toNullableText(priceQuote?.currency || entity.price.currency)?.toUpperCase()
 
-  if (entity.vertical === 'flight') {
-    const serviceDate = toIsoDate(entity.bookingContext.departDate)
-    return {
-      itemType: 'flight',
-      inventoryId: entity.inventoryId,
-      providerInventoryId: entity.payload.providerInventoryId || undefined,
-      startDate: serviceDate || undefined,
-      endDate: serviceDate || undefined,
-      priceCents: priceCents ?? undefined,
-      currencyCode: currencyCode || undefined,
-      title: entity.title,
-      subtitle: entity.subtitle || undefined,
-      imageUrl: entity.imageUrl || undefined,
-      meta: buildTripItemMeta(entity),
-      metadata: buildTripItemMetadata(entity, options),
-    }
-  }
-
-  if (entity.vertical === 'hotel') {
-    return {
-      itemType: 'hotel',
-      inventoryId: entity.inventoryId,
-      providerInventoryId: entity.payload.providerInventoryId || undefined,
-      startDate: toIsoDate(entity.bookingContext.checkInDate) || undefined,
-      endDate: toIsoDate(entity.bookingContext.checkOutDate) || undefined,
-      priceCents: priceCents ?? undefined,
-      currencyCode: currencyCode || undefined,
-      title: entity.title,
-      subtitle: entity.subtitle || undefined,
-      imageUrl: entity.imageUrl || undefined,
-      meta: buildTripItemMeta(entity),
-      metadata: buildTripItemMetadata(entity, options),
-    }
-  }
-
+  const serviceDate = toIsoDate(entity.bookingContext.departDate)
   return {
-    itemType: 'car',
+    itemType: 'flight',
     inventoryId: entity.inventoryId,
     providerInventoryId: entity.payload.providerInventoryId || undefined,
-    startDate: dateTimeToIsoDate(entity.bookingContext.pickupDateTime) || undefined,
-    endDate: dateTimeToIsoDate(entity.bookingContext.dropoffDateTime) || undefined,
+    startDate: serviceDate || undefined,
+    endDate: serviceDate || undefined,
     priceCents: priceCents ?? undefined,
     currencyCode: currencyCode || undefined,
     title: entity.title,

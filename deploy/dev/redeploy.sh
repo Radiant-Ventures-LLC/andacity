@@ -57,7 +57,7 @@ REMOTE
 
 if [[ -r "$TOKEN_FILE" ]]; then
   set -a; . "$TOKEN_FILE"; set +a
-  for p in /healthz / /hotels/; do
+  for p in /healthz / /flights/; do
     code=$(curl -s -o /dev/null -w '%{http_code}' -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
       -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" "$URL$p")
     echo "smoke $p → $code"

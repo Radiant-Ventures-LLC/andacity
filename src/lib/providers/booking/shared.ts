@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import type { CarBookableEntity, HotelBookableEntity } from "~/types/bookable-entity";
 import { detectPriceDrift } from "~/lib/inventory/detectPriceDrift";
 import { resolveInventoryRecord } from "~/lib/inventory/resolveInventory";
 import type {
@@ -76,32 +75,6 @@ export const buildSnapshotPriceQuote = (
   const baseAmountCents = input.inventorySnapshot.pricing.baseAmountCents;
   const taxesAmountCents = input.inventorySnapshot.pricing.taxesAmountCents;
   const feesAmountCents = input.inventorySnapshot.pricing.feesAmountCents;
-
-  if (input.vertical === "hotel") {
-    const entity = input.inventorySnapshot.bookableEntity as HotelBookableEntity | null;
-    return {
-      currency,
-      amount: amountCents / 100,
-      base: centsToAmount(baseAmountCents),
-      taxes: centsToAmount(taxesAmountCents),
-      fees: centsToAmount(feesAmountCents),
-      nightly: centsToAmount(entity?.payload.priceSummary?.nightlyBaseCents),
-      nights: entity?.payload.priceSummary?.nights ?? undefined,
-    };
-  }
-
-  if (input.vertical === "car") {
-    const entity = input.inventorySnapshot.bookableEntity as CarBookableEntity | null;
-    return {
-      currency,
-      amount: amountCents / 100,
-      base: centsToAmount(baseAmountCents),
-      taxes: centsToAmount(taxesAmountCents),
-      fees: centsToAmount(feesAmountCents),
-      daily: centsToAmount(entity?.payload.priceSummary?.dailyBaseCents),
-      days: entity?.payload.priceSummary?.days ?? undefined,
-    };
-  }
 
   return {
     currency,

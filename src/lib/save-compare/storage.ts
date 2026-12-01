@@ -11,8 +11,6 @@ export const COMPARE_SESSION_STORAGE_KEY = 'andacity-compare-v1'
 export const RECENTLY_VIEWED_SESSION_STORAGE_KEY = 'andacity-recently-viewed-v1'
 
 const EMPTY_SAVED_COLLECTIONS: SavedCollections = {
-  hotels: [],
-  cars: [],
   flights: [],
 }
 
@@ -162,8 +160,6 @@ const normalizeSavedCollection = (value: unknown, vertical: SavedVertical): Save
 }
 
 export const createEmptySavedCollections = (): SavedCollections => ({
-  hotels: [],
-  cars: [],
   flights: [],
 })
 
@@ -172,8 +168,6 @@ const sanitizeSavedCollections = (value: unknown): SavedCollections => {
   if (!obj) return createEmptySavedCollections()
 
   return {
-    hotels: normalizeSavedCollection(obj.hotels, 'hotels'),
-    cars: normalizeSavedCollection(obj.cars, 'cars'),
     flights: normalizeSavedCollection(obj.flights, 'flights'),
   }
 }

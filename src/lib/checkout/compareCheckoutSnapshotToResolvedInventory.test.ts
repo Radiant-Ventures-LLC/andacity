@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type { CheckoutItemSnapshot } from "../../types/checkout.ts";
 import type { ResolvedInventoryRecord } from "../../types/inventory.ts";
-import type { HotelBookableEntity } from "../../types/bookable-entity.ts";
+import type { FlightBookableEntity } from "../../types/bookable-entity.ts";
 
 const inventoryIdModule: typeof import("../inventory/inventory-id.ts") =
   await import(new URL("../inventory/inventory-id.ts", import.meta.url).href);
@@ -13,72 +13,54 @@ const compareModule: typeof import("./compareCheckoutSnapshotToResolvedInventory
       .href
   );
 
-const { buildHotelInventoryId } = inventoryIdModule;
+const { buildFlightInventoryId } = inventoryIdModule;
 const { compareCheckoutSnapshotToResolvedInventory } = compareModule;
 
-const buildInventoryId = (providerOfferId = "offer-abc") =>
-  buildHotelInventoryId({
-    provider: "expedia",
-    hotelId: 123,
-    checkInDate: "2026-04-10",
-    checkOutDate: "2026-04-14",
-    roomType: "deluxe",
-    occupancy: 2,
-    providerOfferId,
-    ratePlanId: "rate-flex",
-    boardType: "breakfast",
-    cancellationPolicy: "flex",
+const buildInventoryId = (flightNumber = "123") =>
+  buildFlightInventoryId({
+    airlineCode: "DL",
+    flightNumber,
+    departDate: "2026-04-10",
+    originCode: "JFK",
+    destinationCode: "LAX",
   });
 
-const buildHotelEntity = (
-  overrides: Partial<HotelBookableEntity> = {},
-): HotelBookableEntity => ({
+const buildFlightEntity = (
+  overrides: Partial<FlightBookableEntity> = {},
+): FlightBookableEntity => ({
   inventoryId: buildInventoryId(),
-  vertical: "hotel",
-  provider: "expedia",
-  title: "Ace Palm Hotel",
-  subtitle: "Downtown",
+  vertical: "flight",
+  provider: "flight-default",
+  title: "Delta 123",
+  subtitle: "JFK to LAX",
   imageUrl: null,
-  href: "/hotels/ace-palm",
+  href: "/flights/itinerary/test",
   snapshotTimestamp: "2026-03-16T09:00:00.000Z",
   price: {
-    amountCents: 92000,
+    amountCents: 39900,
     currency: "USD",
   },
   bookingContext: {
-    hotelId: "hotel-123",
-    checkInDate: "2026-04-10",
-    checkOutDate: "2026-04-14",
-    roomType: "deluxe",
-    occupancy: 2,
+    carrier: "DL",
+    flightNumber: "123",
+    origin: "JFK",
+    destination: "LAX",
+    departDate: "2026-04-10",
   },
   payload: {
     source: "search",
     priceSource: "live",
     providerInventoryId: 555,
-    hotelSlug: "ace-palm",
-    providerOfferId: "offer-abc",
-    ratePlanId: "rate-flex",
-    boardType: "breakfast",
-    cancellationPolicy: "flex",
-    priceSummary: {
-      nightlyBaseCents: 20000,
-      totalBaseCents: 80000,
-      totalPriceCents: 92000,
-      nights: 4,
-      taxesCents: 8000,
-      mandatoryFeesCents: 4000,
-    },
+    cabinClass: "economy",
+    fareCode: "standard",
+    departureAt: "2026-04-10T14:00:00.000Z",
+    arrivalAt: "2026-04-10T20:05:00.000Z",
+    itineraryType: "one-way",
     providerMetadata: {
-      providerName: "Expedia",
-      providerHotelId: "hotel-123",
-      providerOfferId: "offer-abc",
-      ratePlanId: "rate-flex",
-      boardType: "breakfast",
-      cancellationPolicy: "flex",
-      checkInDate: "2026-04-10",
-      checkOutDate: "2026-04-14",
-      occupancy: 2,
+      providerName: "flight-default",
+      itineraryType: "one-way",
+      requestedServiceDate: "2026-04-10",
+      serviceDate: "2026-04-10",
     },
   },
   ...overrides,
@@ -88,33 +70,32 @@ const buildSnapshot = (
   overrides: Partial<CheckoutItemSnapshot> = {},
 ): CheckoutItemSnapshot => ({
   tripItemId: 8,
-  itemType: "hotel",
-  vertical: "hotel",
+  itemType: "flight",
+  vertical: "flight",
   entityId: 555,
   bookableEntityId: 555,
   inventory: {
     inventoryId: buildInventoryId(),
     providerInventoryId: 555,
-    hotelAvailabilitySnapshotId: 12,
     availability: null,
-    bookableEntity: buildHotelEntity(),
+    bookableEntity: buildFlightEntity(),
     providerMetadata: {
-      provider: "expedia",
+      provider: "flight-default",
     },
   },
-  title: "Ace Palm Hotel",
-  subtitle: "Downtown",
+  title: "Delta 123",
+  subtitle: "JFK to LAX",
   imageUrl: null,
   meta: [],
   startDate: "2026-04-10",
-  endDate: "2026-04-14",
+  endDate: "2026-04-10",
   snapshotTimestamp: "2026-03-16T09:00:00.000Z",
   pricing: {
     currencyCode: "USD",
-    baseAmountCents: 80000,
-    taxesAmountCents: 8000,
-    feesAmountCents: 4000,
-    totalAmountCents: 92000,
+    baseAmountCents: 39900,
+    taxesAmountCents: null,
+    feesAmountCents: null,
+    totalAmountCents: 39900,
   },
   ...overrides,
 });
@@ -122,7 +103,7 @@ const buildSnapshot = (
 const buildResolvedRecord = (
   overrides: Partial<ResolvedInventoryRecord> = {},
 ): ResolvedInventoryRecord => ({
-  entity: buildHotelEntity(),
+  entity: buildFlightEntity(),
   checkedAt: "2026-03-16T09:05:00.000Z",
   isAvailable: true,
   ...overrides,
@@ -135,56 +116,66 @@ test("returns passed when the resolved inventory still matches the snapshot", ()
   });
 
   assert.equal(result.status, "passed");
-  assert.equal(result.currentPricing?.totalAmountCents, 92000);
+  assert.equal(result.currentPricing?.totalAmountCents, 39900);
 });
 
 test("returns price_changed when price drift is detected", () => {
   const result = compareCheckoutSnapshotToResolvedInventory({
     snapshot: buildSnapshot(),
     resolved: buildResolvedRecord({
-      entity: buildHotelEntity({
+      entity: buildFlightEntity({
         price: {
-          amountCents: 98000,
+          amountCents: 45900,
           currency: "USD",
-        },
-        payload: {
-          ...buildHotelEntity().payload,
-          priceSummary: {
-            nightlyBaseCents: 21000,
-            totalBaseCents: 84000,
-            totalPriceCents: 98000,
-            nights: 4,
-            taxesCents: 9000,
-            mandatoryFeesCents: 5000,
-          },
         },
       }),
     }),
   });
 
   assert.equal(result.status, "price_changed");
-  assert.equal(result.currentPricing?.totalAmountCents, 98000);
+  assert.equal(result.currentPricing?.totalAmountCents, 45900);
 });
 
-test("returns changed when materially different inventory resolves", () => {
+test("returns unavailable when the resolved inventory can no longer be sold", () => {
   const result = compareCheckoutSnapshotToResolvedInventory({
     snapshot: buildSnapshot(),
     resolved: buildResolvedRecord({
-      entity: buildHotelEntity({
-        inventoryId:
-          buildInventoryId("offer-new"),
-        payload: {
-          ...buildHotelEntity().payload,
-          providerOfferId: "offer-new",
-          providerMetadata: {
-            ...buildHotelEntity().payload.providerMetadata,
-            providerOfferId: "offer-new",
-          } as HotelBookableEntity["payload"]["providerMetadata"],
+      isAvailable: false,
+    }),
+  });
+
+  assert.equal(result.status, "unavailable");
+});
+
+test("returns changed when materially different inventory resolves", () => {
+  const differentFlight = compareCheckoutSnapshotToResolvedInventory({
+    snapshot: buildSnapshot(),
+    resolved: buildResolvedRecord({
+      entity: buildFlightEntity({
+        inventoryId: buildInventoryId("456"),
+        bookingContext: {
+          ...buildFlightEntity().bookingContext,
+          flightNumber: "456",
         },
       }),
     }),
   });
 
-  assert.equal(result.status, "changed");
-  assert.match(result.message || "", /no longer matches/i);
+  assert.equal(differentFlight.status, "changed");
+  assert.match(differentFlight.message || "", /no longer matches/i);
+
+  const differentFare = compareCheckoutSnapshotToResolvedInventory({
+    snapshot: buildSnapshot(),
+    resolved: buildResolvedRecord({
+      entity: buildFlightEntity({
+        payload: {
+          ...buildFlightEntity().payload,
+          fareCode: "flex",
+        },
+      }),
+    }),
+  });
+
+  assert.equal(differentFare.status, "changed");
+  assert.match(differentFare.message || "", /no longer matches/i);
 });

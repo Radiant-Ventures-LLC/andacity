@@ -19,8 +19,6 @@ import { DetailSkeleton } from "~/components/async/AsyncSurfaceSkeleton";
 import { AvailabilityConfidence } from "~/components/inventory/AvailabilityConfidence";
 import { InventoryRefreshControl } from "~/components/inventory/InventoryRefreshControl";
 import { Page } from "~/components/site/Page";
-import { TripBundleExplanation } from "~/components/trips/TripBundleExplanation";
-import { TripSuggestionCard } from "~/components/trips/TripSuggestionCard";
 import {
   resolveBookingAsyncState,
   type BookingAsyncState,
@@ -37,7 +35,6 @@ import {
   TripRepoError,
 } from "~/lib/repos/trips-repo.server";
 import {
-  addItemToTripApi,
   applyTripItemEditApi,
   createTripApi,
   deleteTripApi,
@@ -52,7 +49,6 @@ import {
   updateTripItemApi,
   updateTripMetadataApi,
 } from "~/lib/trips/trips-api";
-import { readTripBundlingState } from "~/lib/trips/bundle-explainability";
 import { readAddToTripSuccessNotice } from "~/lib/trips/add-to-trip-feedback";
 import { trackBookingEvent } from "~/lib/analytics/booking-telemetry";
 import { compareIsoDate, differenceInDays } from "~/lib/trips/date-utils";
@@ -250,11 +246,9 @@ export default component$(() => {
 
       if (editPreview.value && previewItemId.value != null) {
         trackBookingEvent("booking_abandonment", {
-          vertical: editPreview.value.bundleImpact ? "bundles" : "trips",
+          vertical: "trips",
           surface: "trip_builder",
-          stage: editPreview.value.bundleImpact
-            ? "bundle_review"
-            : "trip_edit_preview",
+          stage: "trip_edit_preview",
           trip_id: activeTrip.value?.id ?? undefined,
           item_id: previewItemId.value,
           action_type: editPreview.value.actionType,
@@ -482,7 +476,7 @@ export default component$(() => {
         tone: "success",
         title: "Trip revalidated",
         message:
-          "Fresh availability and bundle signals were applied to the current itinerary.",
+          "Fresh availability and price checks were applied to the current itinerary.",
       };
     } catch (cause) {
       const message =
@@ -763,17 +757,7 @@ export default component$(() => {
   );
 
   const onCancelEditPreview$ = $(async () => {
-    if (editPreview.value?.bundleImpact) {
-      trackBookingEvent("booking_bundle_decision", {
-        vertical: "bundles",
-        surface: "trip_builder",
-        trip_id: activeTrip.value?.id ?? undefined,
-        item_id: previewItemId.value ?? undefined,
-        decision: "reject",
-        reason: "cancel_preview",
-        action_type: editPreview.value.actionType,
-      });
-    } else if (previewItemId.value != null) {
+    if (previewItemId.value != null) {
       await trackTripAction$("cancel_preview", {
         item_id: previewItemId.value,
       });
@@ -788,7 +772,6 @@ export default component$(() => {
     if (!activeTrip.value || !editDraft.value || loading.value) return;
 
     const draft = editDraft.value;
-    const preview = editPreview.value;
     loading.value = true;
     activeAction.value = `apply-edit:${draft.actionType}:${draft.itemId}`;
     error.value = null;
@@ -825,19 +808,12 @@ export default component$(() => {
           }
         : null;
       actionFeedback.value = result.appliedChange
-        ? preview?.bundleImpact
-          ? {
-              tone: "success",
-              title: "Major bundle swap applied",
-              message:
-                "Review the recalculated bundle fit and use rollback if the override does not hold up.",
-            }
-          : {
-              tone: "success",
-              title: "Major itinerary change applied",
-              message:
-                "Review the change summary and use rollback if the recomputed trip feels off.",
-            }
+        ? {
+            tone: "success",
+            title: "Major itinerary change applied",
+            message:
+              "Review the change summary and use rollback if the recomputed trip feels off.",
+          }
         : draft.actionType === "reorder"
           ? {
               tone: "success",
@@ -850,37 +826,15 @@ export default component$(() => {
                 title: "Item removed",
                 message: `${draft.removedTitle} was removed from the itinerary.`,
               }
-            : preview?.bundleImpact
-              ? {
-                  tone: "success",
-                  title: "Bundle swap applied",
-                  message:
-                    preview.bundleImpact.selectionMode === "manual_override"
-                      ? "This component is now a manual override. Rollback restores the previous bundle pick."
-                      : `${draft.replacementTitle} replaced the current bundle component.`,
-                }
-              : {
-                  tone: "success",
-                  title: "Item replaced",
-                  message: `${draft.replacementTitle} is now in the itinerary.`,
-                };
-      if (preview?.bundleImpact) {
-        trackBookingEvent("booking_bundle_decision", {
-          vertical: "bundles",
-          surface: "trip_builder",
-          trip_id: trip.id,
-          item_id: draft.itemId,
-          decision: "accept",
-          action_type: draft.actionType,
-          selection_mode: preview.bundleImpact.selectionMode,
-          safety_level: preview.changeSummary.safetyLevel,
-        });
-      } else {
-        await trackTripAction$("apply_edit", {
-          item_id: draft.itemId,
-          action_type: draft.actionType,
-        });
-      }
+            : {
+                tone: "success",
+                title: "Item replaced",
+                message: `${draft.replacementTitle} is now in the itinerary.`,
+              };
+      await trackTripAction$("apply_edit", {
+        item_id: draft.itemId,
+        action_type: draft.actionType,
+      });
     } catch (cause) {
       const message =
         cause instanceof TripApiError
@@ -1017,47 +971,6 @@ export default component$(() => {
     }
   });
 
-  const onAddSuggestedItem$ = $(async (candidate: TripItemCandidate) => {
-    if (!activeTrip.value || loading.value) return;
-
-    loading.value = true;
-    activeAction.value = `add-suggestion:${candidate.inventoryId}`;
-    error.value = null;
-    appliedTripChange.value = null;
-
-    try {
-      const trip = await addItemToTripApi(activeTrip.value.id, candidate);
-      activeTrip.value = trip;
-      await refreshTrips$(trip.id, true);
-      actionFeedback.value = {
-        tone: "success",
-        title: "Suggestion added",
-        message: "The suggested inventory was added to the itinerary.",
-      };
-      trackBookingEvent("booking_bundle_decision", {
-        vertical: "bundles",
-        surface: "trip_builder",
-        trip_id: trip.id,
-        decision: "accept",
-        reason: "suggested_addition",
-        inventory_id: candidate.inventoryId,
-        item_type: candidate.itemType,
-      });
-    } catch (cause) {
-      const message =
-        cause instanceof TripApiError
-          ? cause.message
-          : "Failed to add suggested trip item.";
-      error.value = message;
-      await trackTripError$("add_suggested_item", message, {
-        inventory_id: candidate.inventoryId,
-      });
-    } finally {
-      loading.value = false;
-      activeAction.value = null;
-    }
-  });
-
   const retrySetup$ = $(async () => {
     if (loading.value) return;
     loading.value = true;
@@ -1110,7 +1023,6 @@ export default component$(() => {
       !loading.value &&
       !trips.value.length &&
       activeTrip.value == null,
-    isPartial: Boolean(activeTrip.value?.pricing.hasPartialPricing),
     isStale: Boolean(activeTrip.value?.intelligence.itemStatusCounts.stale),
   });
   const tripStatusNotice = buildTripStatusNotice(
@@ -1333,12 +1245,6 @@ export default component$(() => {
                   <a class="t-btn-primary px-4 py-2 text-sm" href="/flights">
                     Add flights
                   </a>
-                  <a class="t-btn-ghost px-4 py-2 text-sm" href="/hotels">
-                    Add hotels
-                  </a>
-                  <a class="t-btn-ghost px-4 py-2 text-sm" href="/car-rentals">
-                    Add cars
-                  </a>
                   <InventoryRefreshControl
                     id={`trip:${activeTrip.value.id}`}
                     mode="action"
@@ -1491,7 +1397,7 @@ export default component$(() => {
                   <SecondaryInfoDialog
                     buttonLabel="Pricing and checks"
                     title="Trip pricing and checks"
-                    summary={formatTripPricingSupport(activeTrip.value)}
+                    summary={TRIP_PRICING_SUPPORT_TEXT}
                   >
                     <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
                       <div class="rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-1)] px-3 py-3">
@@ -1615,44 +1521,6 @@ export default component$(() => {
                 </div>
               </section>
 
-              {activeTrip.value.bundling.gaps.length ? (
-                <section class="t-card p-4">
-                  <details>
-                    <summary class="cursor-pointer list-none text-sm font-semibold text-[color:var(--color-text-strong)] [&::-webkit-details-marker]:hidden">
-                      <span class="flex flex-wrap items-center justify-between gap-2">
-                        <span>Suggested additions</span>
-                        <span class="text-xs text-[color:var(--color-text-muted)]">
-                          {formatTripBundlingSummary(activeTrip.value)}
-                        </span>
-                      </span>
-                    </summary>
-
-                    {activeTrip.value.bundling.suggestions.length ? (
-                      <div class="mt-4 grid gap-3">
-                        {activeTrip.value.bundling.suggestions.map(
-                          (suggestion) => (
-                            <TripSuggestionCard
-                              key={suggestion.id}
-                              suggestion={suggestion}
-                              loading={
-                                activeAction.value ===
-                                `add-suggestion:${suggestion.tripCandidate.inventoryId}`
-                              }
-                              disabled={loading.value}
-                              onAdd$={onAddSuggestedItem$}
-                            />
-                          ),
-                        )}
-                      </div>
-                    ) : (
-                      <p class="mt-4 text-sm text-[color:var(--color-text-muted)]">
-                        No useful suggestions are available right now.
-                      </p>
-                    )}
-                  </details>
-                </section>
-              ) : null}
-
               <section class="t-card p-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1717,8 +1585,8 @@ export default component$(() => {
                   />
                 ) : (
                   <p class="mt-3 text-sm text-[color:var(--color-text-muted)]">
-                    This trip has no items yet. Use “Add to trip” on hotel,
-                    flight, or car results.
+                    This trip has no items yet. Use “Add to trip” on flight
+                    results.
                   </p>
                 )}
               </section>
@@ -1752,8 +1620,8 @@ export default component$(() => {
                 >
                   Retry trips
                 </AsyncPendingButton>
-                <a class="t-btn-ghost px-4 py-2 text-sm" href="/hotels">
-                  Search hotels
+                <a class="t-btn-ghost px-4 py-2 text-sm" href="/flights">
+                  Search flights
                 </a>
               </div>
             </section>
@@ -1763,18 +1631,12 @@ export default component$(() => {
                 Start your first trip
               </h2>
               <p class="mt-2 text-sm text-[color:var(--color-text-muted)]">
-                Create a trip from the left panel, or jump into hotel, flight,
-                or car search and add items directly from results.
+                Create a trip from the left panel, or jump into flight search
+                and add flights directly from results.
               </p>
               <div class="mt-4 flex flex-wrap gap-2">
-                <a class="t-btn-primary px-4 py-2 text-sm" href="/hotels">
-                  Search hotels
-                </a>
-                <a class="t-btn-ghost px-4 py-2 text-sm" href="/flights">
+                <a class="t-btn-primary px-4 py-2 text-sm" href="/flights">
                   Search flights
-                </a>
-                <a class="t-btn-ghost px-4 py-2 text-sm" href="/car-rentals">
-                  Search car rentals
                 </a>
               </div>
             </section>
@@ -1821,7 +1683,7 @@ const buildTripStatusNotice = (
       return {
         title: "Saving trip updates",
         message:
-          "Trip metadata changes are being saved. Current bundle pricing stays visible until the update completes.",
+          "Trip metadata changes are being saved. Current trip pricing stays visible until the update completes.",
       };
     }
 
@@ -1829,7 +1691,7 @@ const buildTripStatusNotice = (
       return {
         title: "Revalidating trip",
         message:
-          "Fresh availability and bundle signals are loading. Current pricing stays visible until revalidation completes.",
+          "Fresh availability and price checks are loading. Current pricing stays visible until revalidation completes.",
       };
     }
 
@@ -1912,14 +1774,6 @@ const buildTripStatusNotice = (
       };
     }
 
-    if (actionId?.startsWith("add-suggestion:")) {
-      return {
-        title: "Adding suggested item",
-        message:
-          "The suggested inventory is being added. Current trip details stay visible until the update completes.",
-      };
-    }
-
     if (actionId === "setup-retry") {
       return {
         title: "Reloading trips",
@@ -1929,18 +1783,11 @@ const buildTripStatusNotice = (
     }
   }
 
-  if (state === "partial" && trip) {
-    return {
-      title: "Bundle pricing is partial",
-      message: formatTripPricingSupport(trip),
-    };
-  }
-
   if (state === "stale" && trip) {
     const staleCount = trip.intelligence.itemStatusCounts.stale;
     return {
       title: "Some trip items need recheck",
-      message: `${staleCount.toLocaleString("en-US")} item${staleCount === 1 ? "" : "s"} in this itinerary need refreshed availability. Revalidate the trip before trusting bundle totals.`,
+      message: `${staleCount.toLocaleString("en-US")} item${staleCount === 1 ? "" : "s"} in this itinerary need refreshed availability. Revalidate the trip before trusting trip totals.`,
     };
   }
 
@@ -2067,10 +1914,7 @@ const VerticalSubtotalCard = component$(
     return (
       <div class="rounded-xl border border-[color:var(--color-border)] px-3 py-3">
         <p class="text-xs uppercase tracking-[0.08em] text-[color:var(--color-text-muted)]">
-          {formatVerticalLabel(props.vertical.itemType)}{" "}
-          {props.vertical.hasPartialPricing
-            ? "partial base subtotal"
-            : "base subtotal"}
+          Flights base subtotal
         </p>
         <p class="mt-1 text-sm font-semibold text-[color:var(--color-text-strong)]">
           Snapshot {formatVerticalSnapshot(props.vertical)}
@@ -2078,12 +1922,6 @@ const VerticalSubtotalCard = component$(
         <p class="mt-1 text-xs text-[color:var(--color-text-muted)]">
           Live {formatVerticalCurrent(props.vertical)}
         </p>
-        {props.vertical.hasPartialPricing ? (
-          <p class="mt-1 text-xs text-[color:var(--color-text-muted)]">
-            Some items in this vertical still use unit pricing because trip
-            dates were not saved.
-          </p>
-        ) : null}
         <p
           class={[
             "mt-2 text-xs font-medium",
@@ -2236,7 +2074,7 @@ const TripTimeline = component$(
                   >
                     <div class="rounded-[1.25rem] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-3">
                       <p class="text-[10px] uppercase tracking-[0.08em] text-[color:var(--color-text-muted)]">
-                        {formatTimelineTimeEyebrow(entry.item)}
+                        Departure
                       </p>
                       <p class="mt-1 text-sm font-semibold text-[color:var(--color-text-strong)]">
                         {formatTimelinePrimaryTime(entry.item)}
@@ -2331,8 +2169,6 @@ const TripTimelineItemCard = component$(
       props.item.metadata,
       props.item.snapshotCurrencyCode,
     );
-    const bundleState = readTripBundlingState(props.item.metadata);
-    const bundleExplanation = bundleState?.explanation || null;
     const availabilitySupport =
       props.item.availabilityConfidence?.supportText || null;
     const detailSummary = buildTimelineDisclosureSummary(props.item);
@@ -2395,7 +2231,7 @@ const TripTimelineItemCard = component$(
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="t-badge">{formatTimelineItemType(props.item)}</span>
+              <span class="t-badge">FLIGHT</span>
               <span
                 class={revalidationBadgeClass(props.item.revalidation.status)}
               >
@@ -2403,15 +2239,6 @@ const TripTimelineItemCard = component$(
               </span>
               {props.item.locked ? (
                 <span class={timelineCountBadgeClass("neutral")}>Locked</span>
-              ) : null}
-              {bundleState ? (
-                <span
-                  class={bundleSelectionBadgeClass(bundleState.selectionMode)}
-                >
-                  {bundleState.selectionMode === "manual_override"
-                    ? "Manual override"
-                    : "Bundle-backed"}
-                </span>
               ) : null}
               {formatTimelineContextBadge(props.item) ? (
                 <span class={timelineCountBadgeClass("neutral")}>
@@ -2683,9 +2510,7 @@ const TripTimelineItemCard = component$(
                   >
                     {props.replacementPanelOpen
                       ? "Hide replacements"
-                      : bundleState
-                        ? "Swap component"
-                        : "Replace item"}
+                      : "Replace item"}
                   </AsyncPendingButton>
                   <AsyncPendingButton
                     class="rounded-lg border border-[color:var(--color-border)] px-3 py-2 text-xs"
@@ -2777,29 +2602,6 @@ const TripTimelineItemCard = component$(
               </div>
             ) : null}
 
-            {bundleExplanation ? (
-              <div class="mt-3">
-                {bundleState?.selectionMode === "manual_override" ? (
-                  <div class="mb-3 rounded-xl border border-[color:var(--color-warning)] bg-[color:rgba(180,83,9,0.08)] px-3 py-2">
-                    <p class="text-xs font-medium text-[color:var(--color-warning)]">
-                      Manual override is active. Preview another swap or use
-                      rollback after apply to restore the previous bundle pick.
-                    </p>
-                  </div>
-                ) : null}
-                <SecondaryInfoDialog
-                  buttonLabel="Bundle rationale"
-                  title={`${props.item.title} bundle rationale`}
-                  summary={bundleExplanation.summary}
-                >
-                  <TripBundleExplanation
-                    explanation={bundleExplanation}
-                    dense={false}
-                  />
-                </SecondaryInfoDialog>
-              </div>
-            ) : null}
-
             {props.preview ? (
               <TripEditPreviewPanel
                 preview={props.preview}
@@ -2839,18 +2641,16 @@ const TripReplacementOptionsPanel = component$(
       (itemId: number, option: TripItemReplacementOption) => Promise<void>
     >;
   }) => {
-    const bundleState = readTripBundlingState(props.item.metadata);
     return (
       <div class="mt-3 rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p class="text-xs uppercase tracking-[0.08em] text-[color:var(--color-text-muted)]">
-              {bundleState ? "Swap component" : "Replace item"}
+              Replace item
             </p>
             <p class="mt-1 text-sm text-[color:var(--color-text-muted)]">
-              {bundleState
-                ? "Preview price, timing, coherence, and updated bundle strength before saving a manual override."
-                : "Alternatives keep this itinerary controlled by previewing impact before saving."}
+              Alternatives keep this itinerary controlled by previewing impact
+              before saving.
             </p>
           </div>
         </div>
@@ -2867,10 +2667,6 @@ const TripReplacementOptionsPanel = component$(
         {props.options.length ? (
           <div class="mt-3 grid gap-3">
             {props.options.map((option) => {
-              const optionBundleState = readTripBundlingState(
-                option.candidate.metadata,
-              );
-
               return (
                 <div
                   key={`${props.item.id}-${option.inventoryId}`}
@@ -2882,15 +2678,6 @@ const TripReplacementOptionsPanel = component$(
                         <p class="text-sm font-semibold text-[color:var(--color-text-strong)]">
                           {option.title}
                         </p>
-                        {optionBundleState ? (
-                          <span
-                            class={bundleStrengthBadgeClass(
-                              optionBundleState.explanation.strength.level,
-                            )}
-                          >
-                            {optionBundleState.explanation.strength.label}
-                          </span>
-                        ) : null}
                       </div>
                       {option.subtitle ? (
                         <p class="mt-1 text-sm text-[color:var(--color-text-muted)]">
@@ -2936,31 +2723,13 @@ const TripReplacementOptionsPanel = component$(
                       </AsyncPendingButton>
                     </div>
                   </div>
-
-                  {optionBundleState ? (
-                    <div class="mt-3">
-                      <SecondaryInfoDialog
-                        buttonLabel="Why this option"
-                        title={`${option.title} bundle rationale`}
-                        summary={optionBundleState.explanation.summary}
-                        buttonClass="px-2.5 py-1 text-[11px]"
-                      >
-                        <TripBundleExplanation
-                          explanation={optionBundleState.explanation}
-                          dense={false}
-                        />
-                      </SecondaryInfoDialog>
-                    </div>
-                  ) : null}
                 </div>
               );
             })}
           </div>
         ) : (
           <p class="mt-3 text-sm text-[color:var(--color-text-muted)]">
-            {bundleState
-              ? "No coherent swap options are available for this component right now."
-              : "No close alternatives are available for this item right now."}
+            No close alternatives are available for this item right now.
           </p>
         )}
       </div>
@@ -3045,13 +2814,9 @@ const TripEditPreviewPanel = component$(
               }
               onClick$={props.onApplyPreview$}
             >
-              {props.preview.bundleImpact?.selectionMode === "manual_override"
-                ? props.preview.changeSummary.safetyLevel === "major"
-                  ? "Apply override"
-                  : "Apply override"
-                : props.preview.changeSummary.safetyLevel === "major"
-                  ? "Apply major change"
-                  : "Apply change"}
+              {props.preview.changeSummary.safetyLevel === "major"
+                ? "Apply major change"
+                : "Apply change"}
             </AsyncPendingButton>
             <button
               type="button"
@@ -3063,12 +2828,7 @@ const TripEditPreviewPanel = component$(
           </div>
         </div>
 
-        <div
-          class={[
-            "mt-3 grid gap-3",
-            props.preview.bundleImpact ? "md:grid-cols-4" : "md:grid-cols-3",
-          ]}
-        >
+        <div class="mt-3 grid gap-3 md:grid-cols-3">
           <PreviewStatCard
             label="Why"
             summary={props.preview.changeSummary.whyChanged}
@@ -3081,12 +2841,6 @@ const TripEditPreviewPanel = component$(
             label="Timing"
             summary={props.preview.timingImpact.summary}
           />
-          {props.preview.bundleImpact ? (
-            <PreviewStatCard
-              label="Bundle fit"
-              summary={props.preview.bundleImpact.strengthSummary}
-            />
-          ) : null}
         </div>
 
         <div class="mt-3 rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-3">
@@ -3100,47 +2854,6 @@ const TripEditPreviewPanel = component$(
             {props.preview.coherenceImpact.summary}
           </p>
         </div>
-
-        {props.preview.bundleImpact ? (
-          <div class="mt-3 rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-3">
-            <p class="text-xs uppercase tracking-[0.08em] text-[color:var(--color-text-muted)]">
-              Bundle override
-            </p>
-            <p class="mt-2 text-sm text-[color:var(--color-text-strong)]">
-              {props.preview.bundleImpact.summary}
-            </p>
-            <p class="mt-2 text-xs text-[color:var(--color-text-muted)]">
-              {props.preview.bundleImpact.savingsSummary}
-            </p>
-            {props.preview.bundleImpact.explanation ? (
-              <div class="mt-3">
-                <SecondaryInfoDialog
-                  buttonLabel="Bundle rationale"
-                  title="Bundle override rationale"
-                  summary={props.preview.bundleImpact.explanation.summary}
-                  buttonClass="px-2.5 py-1 text-[11px]"
-                >
-                  <TripBundleExplanation
-                    explanation={props.preview.bundleImpact.explanation}
-                    dense={false}
-                  />
-                </SecondaryInfoDialog>
-              </div>
-            ) : null}
-            {props.preview.bundleImpact.limitations.length ? (
-              <div class="mt-3 grid gap-2">
-                {props.preview.bundleImpact.limitations.map((entry) => (
-                  <p
-                    key={entry}
-                    class="text-xs text-[color:var(--color-warning)]"
-                  >
-                    {entry}
-                  </p>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
 
         {props.preview.timingImpact.changedItems.length ? (
           <div class="mt-3 rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-3">
@@ -3400,17 +3113,13 @@ const resolveTimelineDayKey = (item: TripItem) => {
 };
 
 const resolveTimelineSortTimestamp = (item: TripItem) => {
-  if (item.itemType === "flight") {
-    return (
-      item.liveFlightDepartureAt ||
-      item.liveFlightArrivalAt ||
-      (item.liveFlightServiceDate
-        ? `${item.liveFlightServiceDate}T00:00:00.000Z`
-        : null)
-    );
-  }
-
-  return item.startDate ? `${item.startDate}T00:00:00.000Z` : null;
+  return (
+    item.liveFlightDepartureAt ||
+    item.liveFlightArrivalAt ||
+    (item.liveFlightServiceDate
+      ? `${item.liveFlightServiceDate}T00:00:00.000Z`
+      : null)
+  );
 };
 
 const resolveTimelineDayNumber = (
@@ -3461,7 +3170,7 @@ const buildTimelineTransition = (
   if (primaryIssue) {
     return {
       id: `${current.id}-${next.id}-${primaryIssue.code}`,
-      label: formatTimelineIssueLabel(primaryIssue.code),
+      label: "Timing needs review",
       detail: primaryIssue.message,
       tone,
     };
@@ -3526,31 +3235,6 @@ const normalizeTimelineCityKey = (value: string | null) => {
   return normalized || null;
 };
 
-const formatTimelineIssueLabel = (code: string) => {
-  if (code === "overlapping_hotels" || code === "overlapping_cars") {
-    return "Overlap detected";
-  }
-  if (
-    code === "arrival_city_hotel_mismatch" ||
-    code === "arrival_city_car_mismatch"
-  ) {
-    return "Arrival city mismatch";
-  }
-  if (code === "car_pickup_before_arrival") {
-    return "Pickup starts before arrival";
-  }
-  if (code === "tight_same_day_car_pickup") {
-    return "Tight transfer window";
-  }
-  if (code === "same_day_city_transition") {
-    return "Missing transfer segment";
-  }
-  if (code === "flight_hotel_timing_conflict") {
-    return "Timing conflict";
-  }
-  return "Timing needs review";
-};
-
 const formatTimelineGap = (days: number) => {
   return `${days}-day`;
 };
@@ -3595,30 +3279,6 @@ const revalidationBadgeClass = (status: TripItem["revalidation"]["status"]) => {
   return timelineCountBadgeClass("neutral");
 };
 
-const bundleSelectionBadgeClass = (
-  selectionMode: "recommended" | "manual_override",
-) => {
-  if (selectionMode === "manual_override") {
-    return "rounded-full border border-[color:var(--color-warning)] bg-[color:rgba(180,83,9,0.08)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[color:var(--color-warning)]";
-  }
-
-  return "rounded-full border border-[color:var(--color-success,#0f766e)] bg-[color:rgba(15,118,110,0.08)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[color:var(--color-success,#0f766e)]";
-};
-
-const bundleStrengthBadgeClass = (
-  level: "strong" | "moderate" | "tentative",
-) => {
-  if (level === "strong") {
-    return "rounded-full border border-[color:var(--color-success,#0f766e)] bg-[color:rgba(15,118,110,0.08)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[color:var(--color-success,#0f766e)]";
-  }
-
-  if (level === "moderate") {
-    return "rounded-full border border-[color:var(--color-warning)] bg-[color:rgba(180,83,9,0.08)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[color:var(--color-warning)]";
-  }
-
-  return "rounded-full border border-[color:var(--color-text-muted)] bg-[color:rgba(100,116,139,0.12)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[color:var(--color-text-muted)]";
-};
-
 const formatAvailabilityBadge = (status: TripItem["availabilityStatus"]) => {
   if (status === "unavailable") return "Unavailable";
   if (status === "stale") return "Needs recheck";
@@ -3635,28 +3295,17 @@ const formatRevalidationBadge = (
   return "Still valid";
 };
 
-const formatTimelineItemType = (item: TripItem) => {
-  if (item.itemType === "hotel") return "HOTEL";
-  if (item.itemType === "flight") return "FLIGHT";
-  return "CAR";
-};
-
 const formatTimelineContextBadge = (item: TripItem) => {
-  if (item.itemType === "flight" && item.liveFlightItineraryType) {
+  if (item.liveFlightItineraryType) {
     return item.liveFlightItineraryType === "round-trip"
       ? "Round trip fare"
       : "One-way fare";
-  }
-  if (item.itemType === "car" && item.liveCarLocationType) {
-    return item.liveCarLocationType === "airport"
-      ? "Airport pickup"
-      : "City pickup";
   }
   return null;
 };
 
 const readFlightAirportRoute = (item: TripItem) => {
-  if (item.itemType !== "flight" || !item.subtitle) return null;
+  if (!item.subtitle) return null;
   const normalized = item.subtitle.replace(/\s*->\s*/g, " → ").trim();
   return /\([A-Z]{3}\)/.test(normalized) && normalized.includes("→")
     ? normalized
@@ -3684,11 +3333,7 @@ const extractFlightStopLabel = (item: TripItem) => {
 };
 
 const formatTimelineScheduleSummary = (item: TripItem) => {
-  if (
-    item.itemType === "flight" &&
-    item.liveFlightDepartureAt &&
-    item.liveFlightArrivalAt
-  ) {
+  if (item.liveFlightDepartureAt && item.liveFlightArrivalAt) {
     const arrivalDay = item.liveFlightArrivalAt.slice(0, 10);
     const crossesDay =
       item.liveFlightServiceDate && arrivalDay !== item.liveFlightServiceDate;
@@ -3703,62 +3348,42 @@ const formatTimelineScheduleSummary = (item: TripItem) => {
       .join(" · ");
   }
 
-  if (item.itemType === "hotel") {
-    return `${formatTripDateRange(item.startDate, item.endDate)} stay`;
-  }
-
-  if (item.itemType === "car") {
-    return `${formatTripDateRange(item.startDate, item.endDate)} rental`;
-  }
-
   return formatTripDateRange(item.startDate, item.endDate);
 };
 
 const shouldShowTimelineSubtitle = (item: TripItem) => {
   if (!item.subtitle) return false;
-  if (item.itemType === "flight" && readFlightAirportRoute(item)) return false;
+  if (readFlightAirportRoute(item)) return false;
   return item.subtitle.trim() !== formatTimelineRoute(item);
 };
 
 const formatTimelineMetaSummary = (item: TripItem) => {
-  if (item.itemType === "flight") {
-    const freshnessParts = [
-      formatAvailabilityBadge(item.availabilityStatus),
-      item.freshness?.checkedLabel || null,
-      item.freshness?.relativeLabel || null,
-    ].filter(Boolean);
+  const freshnessParts = [
+    formatAvailabilityBadge(item.availabilityStatus),
+    item.freshness?.checkedLabel || null,
+    item.freshness?.relativeLabel || null,
+  ].filter(Boolean);
 
-    if (freshnessParts.length) {
-      return freshnessParts.join(" · ");
-    }
+  if (freshnessParts.length) {
+    return freshnessParts.join(" · ");
   }
 
   if (!item.meta.length) return null;
 
-  if (item.itemType === "flight") {
-    const stopLabel = extractFlightStopLabel(item);
-    const filtered = item.meta.filter((entry) => entry !== stopLabel);
-    return filtered.length ? filtered.join(" · ") : null;
-  }
-
-  return item.meta.join(" · ");
-};
-
-const formatTimelineTimeEyebrow = (item: TripItem) => {
-  if (item.itemType === "flight") return "Departure";
-  if (item.itemType === "hotel") return "Stay";
-  return "Pickup";
+  const stopLabel = extractFlightStopLabel(item);
+  const filtered = item.meta.filter((entry) => entry !== stopLabel);
+  return filtered.length ? filtered.join(" · ") : null;
 };
 
 const formatTimelinePrimaryTime = (item: TripItem) => {
-  if (item.itemType === "flight" && item.liveFlightDepartureAt) {
+  if (item.liveFlightDepartureAt) {
     return formatTimeUtc(item.liveFlightDepartureAt);
   }
   return "Date only";
 };
 
 const formatTimelineSecondaryTime = (item: TripItem) => {
-  if (item.itemType === "flight" && item.liveFlightArrivalAt) {
+  if (item.liveFlightArrivalAt) {
     const arrivalDay = item.liveFlightArrivalAt.slice(0, 10);
     const arrivalLabel = formatTimeUtc(item.liveFlightArrivalAt);
     const crossesDay =
@@ -3767,31 +3392,15 @@ const formatTimelineSecondaryTime = (item: TripItem) => {
       ? `Arrives ${arrivalLabel} on ${formatDate(arrivalDay)}`
       : `Arrives ${arrivalLabel}`;
   }
-  if (item.itemType === "hotel") return "Check-in and checkout dates only";
-  if (item.itemType === "car") return "Pickup and drop-off dates only";
   return null;
 };
 
 const formatTimelineSpanBadge = (item: TripItem) => {
-  if (
-    item.itemType === "flight" &&
-    item.liveFlightDepartureAt &&
-    item.liveFlightArrivalAt
-  ) {
+  if (item.liveFlightDepartureAt && item.liveFlightArrivalAt) {
     return formatDurationBetween(
       item.liveFlightDepartureAt,
       item.liveFlightArrivalAt,
     );
-  }
-
-  const spanDays = differenceInDays(item.startDate, item.endDate);
-  if (spanDays == null || spanDays <= 0) return null;
-
-  if (item.itemType === "hotel") {
-    return `${spanDays} night${spanDays === 1 ? "" : "s"}`;
-  }
-  if (item.itemType === "car") {
-    return `${spanDays} day${spanDays === 1 ? "" : "s"}`;
   }
 
   return null;
@@ -3950,30 +3559,8 @@ const formatTripIssueSummary = (intelligence: TripIntelligenceSummary) => {
   return parts.length ? parts.join(" · ") : "No itinerary issues";
 };
 
-const formatTripBundlingSummary = (trip: TripDetails) => {
-  const gapCount = trip.bundling.gaps.length;
-  const suggestionCount = trip.bundling.suggestions.length;
-
-  if (!gapCount) return "No missing components detected.";
-  if (!suggestionCount) {
-    return `${gapCount} trip gap${gapCount === 1 ? "" : "s"} detected, but no matching live inventory is available right now.`;
-  }
-
-  if (gapCount === suggestionCount) {
-    return `${suggestionCount} contextual suggestion${suggestionCount === 1 ? "" : "s"} based on the current itinerary.`;
-  }
-
-  return `${suggestionCount} suggestion${suggestionCount === 1 ? "" : "s"} for ${gapCount} detected trip gap${gapCount === 1 ? "" : "s"}.`;
-};
-
-const formatTripPricingSupport = (trip: TripDetails) => {
-  const base =
-    "Bundle totals add each item's stored displayed base amount so the total can reconcile with the cards below.";
-  const partial = trip.pricing.hasPartialPricing
-    ? " Some hotel or car items were added without dates, so those entries still use unit pricing."
-    : "";
-  return `${base}${partial} Estimated taxes and fees stay on the item when supplier data is incomplete.`;
-};
+const TRIP_PRICING_SUPPORT_TEXT =
+  "Trip totals add each item's stored displayed base amount so the total can reconcile with the cards below. Estimated taxes and fees stay on the item when supplier data is incomplete.";
 
 const getHighestIssueSeverity = (issues: TripValidationIssue[]) => {
   return issues.some((issue) => issue.severity === "blocking")
@@ -3995,12 +3582,6 @@ const formatItemIssueBadge = (issues: TripValidationIssue[]) => {
     return `${blockingCount} blocking`;
   }
   return `${issues.length} warning${issues.length === 1 ? "" : "s"}`;
-};
-
-const formatVerticalLabel = (value: TripVerticalPricing["itemType"]) => {
-  if (value === "hotel") return "Hotels";
-  if (value === "flight") return "Flights";
-  return "Cars";
 };
 
 const formatTripItemSnapshotLabel = (item: TripItem) => {
@@ -4154,8 +3735,7 @@ export const head: DocumentHead = {
   meta: [
     {
       name: "description",
-      content:
-        "Create and manage trip itineraries with hotels, flights, and car rentals.",
+      content: "Create and manage trip itineraries for your flights.",
     },
   ],
 };

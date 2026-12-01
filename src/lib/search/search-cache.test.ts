@@ -17,17 +17,20 @@ const {
   setCachedResults,
 } = searchCacheModule
 
-const {
-  toCarSearchEntity,
-  toFlightSearchEntity,
-  toHotelSearchEntity,
-} = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 
 test.beforeEach(() => {
   clearSearchCache()
 })
 
-const buildFlightEntity = () =>
+const buildFlightEntity = (
+  overrides: {
+    itineraryId?: number
+    flightNumber?: string
+    destination?: string
+    destinationCode?: string
+  } = {},
+) =>
   toFlightSearchEntity(
     {
       itineraryId: 321,
@@ -45,62 +48,12 @@ const buildFlightEntity = () =>
       fareCode: 'Y',
       price: 399,
       currency: 'usd',
+      ...overrides,
     },
     {
       departDate: '2026-04-01',
       priceAmountCents: 39900,
       snapshotTimestamp: '2026-03-12T12:00:00.000Z',
-    },
-  )
-
-const buildHotelEntity = () =>
-  toHotelSearchEntity(
-    {
-      inventoryId: 555,
-      slug: 'ace-hotel',
-      name: 'Ace Hotel',
-      neighborhood: 'Downtown',
-      stars: 4,
-      rating: 8.6,
-      reviewCount: 321,
-      priceFrom: 189,
-      currency: 'usd',
-      image: '/img/hotel.jpg',
-    },
-    {
-      checkInDate: '2026-04-01',
-      checkOutDate: '2026-04-05',
-      occupancy: 2,
-      roomType: 'suite',
-      priceAmountCents: 18900,
-      assumedStayDates: false,
-      assumedOccupancy: false,
-    },
-  )
-
-const buildCarEntity = () =>
-  toCarSearchEntity(
-    {
-      inventoryId: 777,
-      locationId: 'phx-airport',
-      slug: 'hertz-phx',
-      name: 'Hertz',
-      pickupArea: 'Phoenix Sky Harbor',
-      vehicleName: 'Toyota RAV4',
-      category: 'SUV',
-      transmission: 'Automatic',
-      seats: 5,
-      priceFrom: 67,
-      currency: 'usd',
-      image: '/img/car.jpg',
-    },
-    {
-      providerLocationId: 'phx-airport',
-      pickupDateTime: '2026-04-01T10:00',
-      dropoffDateTime: '2026-04-05T10:00',
-      vehicleClass: 'SUV',
-      priceAmountCents: 6700,
-      assumedRentalWindow: false,
     },
   )
 
@@ -157,60 +110,47 @@ test('includes the flight return date in round-trip cache keys', () => {
   )
 })
 
-test('ignores irrelevant hotel UI state and normalizes list filters', () => {
-  const first = getSearchCacheKey('hotel', {
-    query: ' New York City ',
-    checkIn: '2026-04-01',
-    checkOut: '2026-04-05',
-    occupancy: '2',
-    amenities: ['Pool', 'wifi', ' wifi '],
-    starRating: ['5', '4'],
-    guestRating: ['9', '8'],
+test('ignores irrelevant flight UI state and normalizes list filters', () => {
+  const first = getSearchCacheKey('flight', {
+    from: ' JFK ',
+    to: 'LAX',
+    departDate: '2026-04-01',
+    travelers: '2',
+    departureWindows: ['Morning', 'evening', ' evening '],
+    arrivalWindows: 'Night, Afternoon',
     filtersOpen: true,
   })
 
-  const second = getSearchCacheKey('hotel', {
-    city: 'new-york-city',
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    adults: 2,
+  const second = getSearchCacheKey('flight', {
+    origin: 'jfk',
+    destination: 'lax',
+    serviceDate: '2026-04-01',
+    passengers: 2,
     filters: {
-      amenities: ['wifi', 'pool'],
-      starRating: ['4', '5'],
-      guestRating: ['8', '9'],
+      departureWindows: ['evening', 'morning'],
+      arrivalWindows: ['afternoon', 'night'],
     },
     compareDrawer: 'open',
   })
 
   assert.equal(
     first,
-    'hotels:new-york-city:2026-04-01:2026-04-05:occ=2:rooms=1:sort=recommended:page=1:size=24:price=any:stars=4,5:rating=8,9:amenities=pool,wifi',
+    'flights:jfk:lax:2026-04-01:return=any:pax=2:trip=any:cabin=any:sort=recommended:page=1:size=6:stops=any:depart=evening,morning:arrive=afternoon,night:price=any',
   )
   assert.equal(first, second)
 })
 
-test('builds compact airport-based cache keys for canonical car routes', () => {
-  const key = getSearchCacheKey('car', {
-    pickupLocation: 'LAX',
-    pickupDate: '2026-05-10',
-    dropoffDate: '2026-05-15',
-    pickupType: 'airport',
-  })
-
-  assert.equal(key, 'car:LAX:2026-05-10:2026-05-15')
-})
-
 test('stores and returns canonical search entities', () => {
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
   const params = {
-    citySlug: 'nyc',
-    checkIn: '2026-04-01',
-    checkOut: '2026-04-05',
-    occupancy: 2,
+    origin: 'jfk',
+    destination: 'lax',
+    departDate: '2026-04-01',
+    passengers: 2,
   }
-  const key = getSearchCacheKey('hotel', params)
+  const key = getSearchCacheKey('flight', params)
 
-  setCachedResults('hotel', key, params, [entity])
+  setCachedResults('flight', key, params, [entity])
 
   const cached = getCachedResults<Array<typeof entity>>(key)
   assert.deepEqual(cached, [entity])
@@ -233,48 +173,52 @@ test('treats expired entries as cache misses', () => {
 })
 
 test('invalidates one key and clears the entire cache', () => {
-  const hotelEntity = buildHotelEntity()
-  const carEntity = buildCarEntity()
-  const hotelParams = {
-    citySlug: 'nyc',
-    checkIn: '2026-04-01',
-    checkOut: '2026-04-05',
+  const laxEntity = buildFlightEntity()
+  const sfoEntity = buildFlightEntity({
+    itineraryId: 654,
+    flightNumber: '456',
+    destination: 'San Francisco (SFO)',
+    destinationCode: 'SFO',
+  })
+  const laxParams = {
+    origin: 'jfk',
+    destination: 'lax',
+    departDate: '2026-04-01',
   }
-  const carParams = {
-    citySlug: 'phoenix',
-    pickupDate: '2026-04-01',
-    dropoffDate: '2026-04-05',
+  const sfoParams = {
+    origin: 'jfk',
+    destination: 'sfo',
+    departDate: '2026-04-01',
   }
 
-  const hotelKey = getSearchCacheKey('hotel', hotelParams)
-  const carKey = getSearchCacheKey('car', carParams)
+  const laxKey = getSearchCacheKey('flight', laxParams)
+  const sfoKey = getSearchCacheKey('flight', sfoParams)
+  assert.notEqual(laxKey, sfoKey)
 
-  setCachedResults('hotel', hotelKey, hotelParams, [hotelEntity])
-  setCachedResults('car', carKey, carParams, [carEntity])
+  setCachedResults('flight', laxKey, laxParams, [laxEntity])
+  setCachedResults('flight', sfoKey, sfoParams, [sfoEntity])
 
-  invalidateSearchCache(hotelKey)
-  assert.equal(getCachedResults(hotelKey), null)
-  assert.deepEqual(getCachedResults(carKey), [carEntity])
+  invalidateSearchCache(laxKey)
+  assert.equal(getCachedResults(laxKey), null)
+  assert.deepEqual(getCachedResults(sfoKey), [sfoEntity])
 
   clearSearchCache()
-  assert.equal(getCachedResults(carKey), null)
+  assert.equal(getCachedResults(sfoKey), null)
 })
 
-test('uses the configured TTLs per vertical', () => {
+test('uses the configured TTL for flight searches', () => {
   assert.equal(getSearchCacheTtlMs('flight'), 5 * 60 * 1000)
-  assert.equal(getSearchCacheTtlMs('hotel'), 10 * 60 * 1000)
-  assert.equal(getSearchCacheTtlMs('car'), 10 * 60 * 1000)
 })
 
 test('returns the full normalized payload when callers store one alongside canonical entities', () => {
-  const entity = buildCarEntity()
+  const entity = buildFlightEntity()
   const params = {
-    citySlug: 'phoenix',
-    pickupDate: '2026-04-01',
-    dropoffDate: '2026-04-05',
-    vehicleClasses: ['suv'],
+    origin: 'jfk',
+    destination: 'lax',
+    departDate: '2026-04-01',
+    departureWindows: ['morning'],
   }
-  const key = getSearchCacheKey('car', params)
+  const key = getSearchCacheKey('flight', params)
 
   const pagePayload = {
     totalCount: 1,
@@ -283,28 +227,27 @@ test('returns the full normalized payload when callers store one alongside canon
     totalPages: 1,
     activeSort: 'recommended',
     selectedFilters: {
-      vehicleClasses: ['suv'],
-      pickupType: '',
-      transmission: '',
-      seatsMin: null,
+      maxStops: null,
+      departureWindows: ['morning'],
+      arrivalWindows: [],
+      cabinClass: '',
       priceBand: '',
     },
     facets: {
-      vehicleClasses: [],
-      pickupTypes: [],
-      transmissions: [],
-      seats: [],
+      maxStops: [],
+      departureWindows: [],
+      arrivalWindows: [],
+      cabinClasses: [],
     },
     results: [
       {
-        id: 'car-1',
-        slug: 'hertz-phx',
+        id: 'flight-1',
         searchEntity: entity,
       },
     ],
   }
 
-  setCachedResults('car', key, params, pagePayload.results, {
+  setCachedResults('flight', key, params, pagePayload.results, {
     value: pagePayload,
   })
 

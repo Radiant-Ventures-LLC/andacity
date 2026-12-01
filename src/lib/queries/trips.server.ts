@@ -268,89 +268,88 @@ export const parseTripRollbackDraftInput = (body: unknown): TripRollbackDraft | 
   const obj = isRecord(body) ? body : {}
   if (!Array.isArray(obj.items)) return null
 
-  const items = obj.items
-    .map((entry) => {
-      if (!isRecord(entry)) return null
+  let hasInvalidItem = false
+  const items = obj.items.flatMap((entry): TripRollbackDraft['items'] => {
+    if (!isRecord(entry)) {
+      hasInvalidItem = true
+      return []
+    }
 
-      const itemTypeToken = toTrimmedString(entry.itemType).toLowerCase()
-      const itemType = TRIP_ITEM_TYPES.includes(itemTypeToken as TripItemCandidate['itemType'])
-        ? (itemTypeToken as TripItemCandidate['itemType'])
-        : null
-      const id = toOptionalInt(entry.id)
-      const inventoryId = toOptionalInventoryId(entry.inventoryId)
-      const position = toOptionalInt(entry.position)
-      const snapshotPriceCents = toOptionalInt(entry.snapshotPriceCents)
-      const snapshotCurrencyCode = toOptionalCurrencyCode(entry.snapshotCurrencyCode)
-      const snapshotTimestamp = toTrimmedString(entry.snapshotTimestamp)
-      const meta = Array.isArray(entry.meta)
-        ? entry.meta.map((value) => toTrimmedString(value)).filter(Boolean)
-        : null
-      const bookingSessionId =
-        entry.bookingSessionId == null ? null : toOptionalString(entry.bookingSessionId) || null
-      const inventorySnapshot =
-        entry.inventorySnapshot == null ? null : toRecord(entry.inventorySnapshot)
-      const metadata = toRecord(entry.metadata)
+    const itemTypeToken = toTrimmedString(entry.itemType).toLowerCase()
+    const itemType = TRIP_ITEM_TYPES.includes(itemTypeToken as TripItemCandidate['itemType'])
+      ? (itemTypeToken as TripItemCandidate['itemType'])
+      : null
+    // A draft saved by an earlier build can hold item types this build does
+    // not know. Leave those entries out and restore the rest.
+    if (itemTypeToken && !itemType) return []
 
-      if (
-        !itemType ||
-        id == null ||
-        id < 1 ||
-        !inventoryId ||
-        position == null ||
-        position < 0 ||
-        snapshotPriceCents == null ||
-        !snapshotCurrencyCode ||
-        !snapshotTimestamp ||
-        Number.isNaN(Date.parse(snapshotTimestamp)) ||
-        meta == null ||
-        !metadata
-      ) {
-        return null
-      }
+    const id = toOptionalInt(entry.id)
+    const inventoryId = toOptionalInventoryId(entry.inventoryId)
+    const position = toOptionalInt(entry.position)
+    const snapshotPriceCents = toOptionalInt(entry.snapshotPriceCents)
+    const snapshotCurrencyCode = toOptionalCurrencyCode(entry.snapshotCurrencyCode)
+    const snapshotTimestamp = toTrimmedString(entry.snapshotTimestamp)
+    const meta = Array.isArray(entry.meta)
+      ? entry.meta.map((value) => toTrimmedString(value)).filter(Boolean)
+      : null
+    const bookingSessionId =
+      entry.bookingSessionId == null ? null : toOptionalString(entry.bookingSessionId) || null
+    const inventorySnapshot =
+      entry.inventorySnapshot == null ? null : toRecord(entry.inventorySnapshot)
+    const metadata = toRecord(entry.metadata)
 
-      const hotelId =
-        entry.hotelId == null ? null : (toOptionalInt(entry.hotelId) ?? null)
-      const flightItineraryId =
-        entry.flightItineraryId == null
-          ? null
-          : (toOptionalInt(entry.flightItineraryId) ?? null)
-      const carInventoryId =
-        entry.carInventoryId == null
-          ? null
-          : (toOptionalInt(entry.carInventoryId) ?? null)
-      const startCityId =
-        entry.startCityId == null ? null : (toOptionalInt(entry.startCityId) ?? null)
-      const endCityId =
-        entry.endCityId == null ? null : (toOptionalInt(entry.endCityId) ?? null)
+    if (
+      !itemType ||
+      id == null ||
+      id < 1 ||
+      !inventoryId ||
+      position == null ||
+      position < 0 ||
+      snapshotPriceCents == null ||
+      !snapshotCurrencyCode ||
+      !snapshotTimestamp ||
+      Number.isNaN(Date.parse(snapshotTimestamp)) ||
+      meta == null ||
+      !metadata
+    ) {
+      hasInvalidItem = true
+      return []
+    }
 
-      return {
-        id,
-        itemType,
-        inventoryId,
-        position,
-        hotelId,
-        flightItineraryId,
-        carInventoryId,
-        startCityId,
-        endCityId,
-        startDate: toOptionalIsoDate(entry.startDate) ?? null,
-        endDate: toOptionalIsoDate(entry.endDate) ?? null,
-        snapshotPriceCents,
-        snapshotCurrencyCode,
-        snapshotTimestamp,
-        title: toTrimmedString(entry.title),
-        bookingSessionId,
-        subtitle:
-          entry.subtitle == null ? null : toOptionalString(entry.subtitle) || null,
-        imageUrl: entry.imageUrl == null ? null : toOptionalString(entry.imageUrl) || null,
-        meta,
-        inventorySnapshot:
-          (inventorySnapshot as TripRollbackDraft["items"][number]["inventorySnapshot"]) || null,
-        metadata,
-      }
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
+    const flightItineraryId =
+      entry.flightItineraryId == null
+        ? null
+        : (toOptionalInt(entry.flightItineraryId) ?? null)
+    const startCityId =
+      entry.startCityId == null ? null : (toOptionalInt(entry.startCityId) ?? null)
+    const endCityId =
+      entry.endCityId == null ? null : (toOptionalInt(entry.endCityId) ?? null)
 
-  if (items.length !== obj.items.length) return null
+    return [{
+      id,
+      itemType,
+      inventoryId,
+      position,
+      flightItineraryId,
+      startCityId,
+      endCityId,
+      startDate: toOptionalIsoDate(entry.startDate) ?? null,
+      endDate: toOptionalIsoDate(entry.endDate) ?? null,
+      snapshotPriceCents,
+      snapshotCurrencyCode,
+      snapshotTimestamp,
+      title: toTrimmedString(entry.title),
+      bookingSessionId,
+      subtitle:
+        entry.subtitle == null ? null : toOptionalString(entry.subtitle) || null,
+      imageUrl: entry.imageUrl == null ? null : toOptionalString(entry.imageUrl) || null,
+      meta,
+      inventorySnapshot:
+        (inventorySnapshot as TripRollbackDraft["items"][number]["inventorySnapshot"]) || null,
+      metadata,
+    }]
+  })
+
+  if (hasInvalidItem) return null
   return { items }
 }

@@ -127,30 +127,3 @@ export const SAMPLE_FARE_CARDS: SampleFareCard[] = [
     priceQualifier: "Illustrative · round trip",
   },
 ];
-
-/** Whole-trip handoff to the rest of Andacity. All are real, valid routes. */
-export const SAMPLE_TRIP_HANDOFF: {
-  title: string;
-  body: string;
-  cta: string;
-  href: string;
-}[] = [
-  {
-    title: "Add a hotel",
-    body: "Match your stay to your flight dates with transparent total prices.",
-    cta: "Browse hotels",
-    href: "/hotels",
-  },
-  {
-    title: "Add a car",
-    body: "Pick up at the airport and keep the whole trip in one place.",
-    cta: "Browse car rentals",
-    href: "/car-rentals",
-  },
-  {
-    title: "Plan what to do",
-    body: "Explore destinations and ideas for where you're headed next.",
-    cta: "Explore destinations",
-    href: "/destinations",
-  },
-];

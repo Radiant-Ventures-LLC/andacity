@@ -1,5 +1,3 @@
-import { computeDays } from '~/lib/search/car-rentals/dates'
-import { computeNights } from '~/lib/search/hotels/dates'
 import type { InventoryFreshnessModel } from '~/lib/inventory/freshness'
 
 export const AVAILABILITY_CONFIDENCE_STATES = [
@@ -52,13 +50,6 @@ const DEFAULT_SUPPORT_TEXT: Record<AvailabilityConfidenceState, string | null> =
   stale_unknown: 'This snapshot is too old to confirm current availability.',
   revalidation_failed: 'The latest availability check could not be completed.',
   unavailable: 'Current inventory does not satisfy the selected conditions.',
-}
-
-const toUtcWeekday = (value: string | null) => {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-
-  const date = new Date(`${value}T00:00:00.000Z`)
-  return Number.isNaN(date.getTime()) ? null : date.getUTCDay()
 }
 
 const resolveState = (input: {
@@ -126,152 +117,6 @@ export const formatAvailabilityDate = (value: string | null | undefined) => {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date)
-}
-
-export const evaluateHotelAvailabilityContext = (input: {
-  availability?: {
-    checkInStart: string
-    checkInEnd: string
-    minNights: number
-    maxNights: number
-    blockedWeekdays: number[]
-  } | null
-  checkIn?: string | null
-  checkOut?: string | null
-}): AvailabilityAssessment => {
-  const checkIn = input.checkIn || null
-  const checkOut = input.checkOut || null
-
-  if (!checkIn && !checkOut) {
-    return { match: 'unknown' }
-  }
-
-  if (!checkIn || !checkOut) {
-    return {
-      match: 'unknown',
-      supportText: 'Add both check-in and check-out dates to confirm exact availability.',
-    }
-  }
-
-  const nights = computeNights(checkIn, checkOut)
-  if (nights == null) {
-    return {
-      unavailable: true,
-      supportText: 'The selected stay dates are invalid.',
-    }
-  }
-
-  if (!input.availability) {
-    return {
-      revalidationFailed: true,
-      supportText: 'This property is missing a live stay window, so those dates could not be rechecked.',
-    }
-  }
-
-  const weekday = toUtcWeekday(checkIn)
-
-  if (checkIn < input.availability.checkInStart) {
-    return {
-      unavailable: true,
-      supportText: `This stay now opens after ${formatAvailabilityDate(checkIn)}.`,
-    }
-  }
-
-  if (checkIn > input.availability.checkInEnd) {
-    return {
-      unavailable: true,
-      supportText: `This property no longer supports check-in on ${formatAvailabilityDate(checkIn)}.`,
-    }
-  }
-
-  if (nights < input.availability.minNights || nights > input.availability.maxNights) {
-    return {
-      unavailable: true,
-      supportText: 'The selected stay length is no longer available for this property.',
-    }
-  }
-
-  if (weekday != null && input.availability.blockedWeekdays.includes(weekday)) {
-    return {
-      unavailable: true,
-      supportText: `Check-in is blocked for ${formatAvailabilityDate(checkIn)}.`,
-    }
-  }
-
-  return { match: 'exact' }
-}
-
-export const evaluateCarAvailabilityContext = (input: {
-  availability?: {
-    pickupStart: string
-    pickupEnd: string
-    minDays: number
-    maxDays: number
-    blockedWeekdays: number[]
-  } | null
-  pickupDate?: string | null
-  dropoffDate?: string | null
-}): AvailabilityAssessment => {
-  const pickupDate = input.pickupDate || null
-  const dropoffDate = input.dropoffDate || null
-
-  if (!pickupDate && !dropoffDate) {
-    return { match: 'unknown' }
-  }
-
-  if (!pickupDate || !dropoffDate) {
-    return {
-      match: 'unknown',
-      supportText: 'Add both pickup and dropoff dates to confirm exact availability.',
-    }
-  }
-
-  const days = computeDays(pickupDate, dropoffDate)
-  if (days == null) {
-    return {
-      unavailable: true,
-      supportText: 'The selected rental dates are invalid.',
-    }
-  }
-
-  if (!input.availability) {
-    return {
-      revalidationFailed: true,
-      supportText: 'This rental is missing a live availability window, so those dates could not be rechecked.',
-    }
-  }
-
-  const weekday = toUtcWeekday(pickupDate)
-
-  if (pickupDate < input.availability.pickupStart) {
-    return {
-      unavailable: true,
-      supportText: `This rental now starts after ${formatAvailabilityDate(pickupDate)}.`,
-    }
-  }
-
-  if (pickupDate > input.availability.pickupEnd) {
-    return {
-      unavailable: true,
-      supportText: `This rental no longer supports pickup on ${formatAvailabilityDate(pickupDate)}.`,
-    }
-  }
-
-  if (days < input.availability.minDays || days > input.availability.maxDays) {
-    return {
-      unavailable: true,
-      supportText: 'The selected rental length is no longer available.',
-    }
-  }
-
-  if (weekday != null && input.availability.blockedWeekdays.includes(weekday)) {
-    return {
-      unavailable: true,
-      supportText: `Pickup is blocked for ${formatAvailabilityDate(pickupDate)}.`,
-    }
-  }
-
-  return { match: 'exact' }
 }
 
 export const evaluateFlightAvailabilityContext = (input: {

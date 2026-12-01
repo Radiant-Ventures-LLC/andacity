@@ -34,14 +34,14 @@ export const HOME_DESTINATION_VIBES: HomeDestinationVibe[] = [
 ];
 
 export type HomeVerticalEntry = {
-  id: "flights" | "hotels" | "cars" | "destinations";
+  id: "flights" | "destinations";
   title: string;
   description: string;
   cta: string;
   href: string;
 };
 
-/** Multi-vertical intent row: every part of a trip is a first-class start. */
+/** Intent row: start from a flight search or from a destination. */
 export const HOME_VERTICAL_ENTRIES: HomeVerticalEntry[] = [
   {
     id: "flights",
@@ -49,20 +49,6 @@ export const HOME_VERTICAL_ENTRIES: HomeVerticalEntry[] = [
     description: "Compare routes, times, and fares with a focused search flow.",
     cta: "Search flights",
     href: "/flights",
-  },
-  {
-    id: "hotels",
-    title: "Hotels",
-    description: "Find stays by destination and dates, or browse city guides.",
-    cta: "Search hotels",
-    href: "/hotels",
-  },
-  {
-    id: "cars",
-    title: "Car rentals",
-    description: "Pick-up-friendly rentals with city-by-city availability.",
-    cta: "Search cars",
-    href: "/car-rentals",
   },
   {
     id: "destinations",
@@ -80,29 +66,19 @@ export type HomeDestination = {
   href: string;
 };
 
-/** Destination discovery — identical link targets to the legacy home page. */
+/** Destination discovery — every href is an existing destination guide. */
 export const HOME_DESTINATIONS: HomeDestination[] = [
   {
     name: "Miami",
-    meta: "Beach stays · nonstop routes",
+    meta: "Beach · nonstop routes",
     tag: "Trending",
     href: "/destinations/miami",
   },
   {
     name: "San Diego",
-    meta: "Coastal calm · easy drives",
+    meta: "Coastal calm · waterfront",
     tag: "Editor’s pick",
     href: "/destinations/san-diego",
-  },
-  {
-    name: "New York",
-    meta: "Iconic stays · city transit",
-    href: "/hotels/in/new-york",
-  },
-  {
-    name: "Orlando",
-    meta: "Rental-friendly · park trips",
-    href: "/car-rentals/in/orlando",
   },
 ];
 
@@ -130,11 +106,6 @@ export type HomeValueProp = { title: string; body: string; icon: string };
  * src/components/site/siteNav.ts so the home page and footer never disagree.
  */
 export const HOME_VALUE_PROPS: HomeValueProp[] = [
-  {
-    title: "The whole trip, together",
-    body: "Flights, hotels, and cars in one place — move between them without restarting.",
-    icon: "◇",
-  },
   {
     title: "Transparent total pricing",
     body: "The price you see includes taxes and fees, so there are no surprises at checkout.",
@@ -173,11 +144,5 @@ export const HOME_EDITORIAL: HomeEditorial[] = [
     title: "Where to chase the sun this summer",
     excerpt: "Coastlines worth the flight, sorted by how far you want to go.",
     href: "/explore",
-  },
-  {
-    kicker: "Road trip",
-    title: "Coastlines worth renting a car for",
-    excerpt: "Drives that pair a great stay with an even better view.",
-    href: "/car-rentals",
   },
 ];

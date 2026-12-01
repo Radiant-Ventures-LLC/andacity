@@ -5,37 +5,16 @@ import type {
   BookableEntitySource,
   BookablePriceSource,
   BookableVertical,
-  CarBookableEntity,
-  CarBookableEntityPayload,
   FlightBookableEntity,
   FlightBookableEntityPayload,
-  HotelBookableEntity,
-  HotelBookableEntityPayload,
 } from '~/types/bookable-entity'
 import type { SavedItem, SavedVertical } from '~/types/save-compare/saved-item'
-import type {
-  CarSearchEntity,
-  FlightSearchEntity,
-  HotelSearchEntity,
-  SearchEntity,
-} from '~/types/search-entity'
+import type { FlightSearchEntity, SearchEntity } from '~/types/search-entity'
 import type {
   FlightPolicySummary,
   FlightProviderMetadata,
   FlightSegmentSummary,
 } from '~/types/flights/provider'
-import type {
-  HotelPropertySummary,
-  HotelPolicySummary,
-  HotelPriceSummary,
-  HotelProviderMetadata,
-  HotelRoomSummary,
-} from '~/types/hotels/provider'
-import type {
-  CarPolicySummary,
-  CarPriceSummary,
-  CarProviderMetadata,
-} from '~/types/car-rentals/provider'
 import type { TripItem, TripItemCandidate } from '~/types/trips/trip'
 
 export class BookableEntityValidationError extends Error {
@@ -46,8 +25,6 @@ export class BookableEntityValidationError extends Error {
 }
 
 const SAVED_TO_BOOKABLE_VERTICAL: Record<SavedVertical, BookableVertical> = {
-  hotels: 'hotel',
-  cars: 'car',
   flights: 'flight',
 }
 
@@ -69,11 +46,6 @@ const toNonNegativeInteger = (value: unknown) => {
 const toPositiveInteger = (value: unknown) => {
   const parsed = toNonNegativeInteger(value)
   return parsed == null || parsed < 1 ? null : parsed
-}
-
-const toNullableBoolean = (value: unknown) => {
-  if (value === true || value === false) return value
-  return null
 }
 
 const normalizeCurrencyCode = (value: unknown) => {
@@ -112,78 +84,6 @@ const cloneFlightProviderMetadata = (
   return { ...metadata }
 }
 
-const cloneStringArray = (value: string[] | null | undefined): string[] | null | undefined => {
-  if (!Array.isArray(value)) {
-    return value == null ? value : undefined
-  }
-
-  return value.map((entry) => String(entry))
-}
-
-const cloneHotelPolicy = (
-  policy: HotelPolicySummary | null | undefined,
-): HotelPolicySummary | null | undefined => {
-  if (!policy) return policy
-  return { ...policy }
-}
-
-const cloneHotelPriceSummary = (
-  summary: HotelPriceSummary | null | undefined,
-): HotelPriceSummary | null | undefined => {
-  if (!summary) return summary
-  return { ...summary }
-}
-
-const cloneHotelPropertySummary = (
-  summary: HotelPropertySummary | null | undefined,
-): HotelPropertySummary | null | undefined => {
-  if (!summary) return summary
-  return {
-    ...summary,
-    amenities: cloneStringArray(summary.amenities) || null,
-    notes: cloneStringArray(summary.notes) || null,
-  }
-}
-
-const cloneHotelRoomSummary = (
-  summary: HotelRoomSummary | null | undefined,
-): HotelRoomSummary | null | undefined => {
-  if (!summary) return summary
-  return {
-    ...summary,
-    features: cloneStringArray(summary.features) || null,
-    badges: cloneStringArray(summary.badges) || null,
-  }
-}
-
-const cloneHotelProviderMetadata = (
-  metadata: HotelProviderMetadata | null | undefined,
-): HotelProviderMetadata | null | undefined => {
-  if (!metadata) return metadata
-  return { ...metadata }
-}
-
-const cloneCarPolicy = (
-  policy: CarPolicySummary | null | undefined,
-): CarPolicySummary | null | undefined => {
-  if (!policy) return policy
-  return { ...policy }
-}
-
-const cloneCarPriceSummary = (
-  summary: CarPriceSummary | null | undefined,
-): CarPriceSummary | null | undefined => {
-  if (!summary) return summary
-  return { ...summary }
-}
-
-const cloneCarProviderMetadata = (
-  metadata: CarProviderMetadata | null | undefined,
-): CarProviderMetadata | null | undefined => {
-  if (!metadata) return metadata
-  return { ...metadata }
-}
-
 const readMetadata = (value: unknown) => (isRecord(value) ? value : {})
 
 const assertBookableInventory = (
@@ -196,11 +96,7 @@ const assertBookableInventory = (
   }
 
   const normalizedVertical = toNullableText(vertical)
-  if (
-    normalizedVertical !== 'flight' &&
-    normalizedVertical !== 'hotel' &&
-    normalizedVertical !== 'car'
-  ) {
+  if (normalizedVertical !== 'flight') {
     throw new BookableEntityValidationError('Bookable entity vertical is invalid.')
   }
 
@@ -315,175 +211,7 @@ const buildFlightEntity = (input: {
   }
 }
 
-const buildHotelEntity = (input: {
-  inventoryId: string
-  provider: string | null
-  title: string
-  subtitle: string | null
-  imageUrl: string | null
-  href: string | null
-  snapshotTimestamp: string | null
-  price: BookableEntityPrice
-  source: BookableEntitySource
-  priceSource?: BookablePriceSource
-  providerInventoryId: number | null
-  hotelSlug: string | null
-  providerOfferId?: string | null
-  ratePlanId?: string | null
-  ratePlan?: string | null
-  boardType?: string | null
-  cancellationPolicy?: string | null
-  policy?: HotelPolicySummary | null
-  priceSummary?: HotelPriceSummary | null
-  propertySummary?: HotelPropertySummary | null
-  roomSummary?: HotelRoomSummary | null
-  inclusions?: string[] | null
-  providerMetadata?: HotelProviderMetadata | null
-  assumedStayDates?: boolean
-  assumedOccupancy?: boolean
-  hotelId: string | null
-  checkInDate: string | null
-  checkOutDate: string | null
-  roomType: string | null
-  occupancy: number | null
-}): HotelBookableEntity => {
-  const priceSource =
-    input.priceSource ||
-    resolvePriceSource(input.price, input.source === 'search' ? 'live' : 'snapshot')
-
-  return {
-    inventoryId: input.inventoryId,
-    vertical: 'hotel',
-    provider: input.provider,
-    title: assertBookableTitle(input.title),
-    subtitle: input.subtitle,
-    imageUrl: input.imageUrl,
-    href: input.href,
-    snapshotTimestamp: input.snapshotTimestamp,
-    price: input.price,
-    bookingContext: {
-      hotelId: input.hotelId,
-      checkInDate: input.checkInDate,
-      checkOutDate: input.checkOutDate,
-      roomType: input.roomType,
-      occupancy: input.occupancy,
-    },
-    payload: buildBookableEntityPayload<HotelBookableEntityPayload>({
-      source: input.source,
-      priceSource,
-      providerInventoryId: input.providerInventoryId,
-      hotelSlug: input.hotelSlug,
-      providerOfferId: toNullableText(input.providerOfferId),
-      ratePlanId: toNullableText(input.ratePlanId),
-      ratePlan: toNullableText(input.ratePlan),
-      boardType: toNullableText(input.boardType),
-      cancellationPolicy: toNullableText(input.cancellationPolicy),
-      policy: cloneHotelPolicy(input.policy) || null,
-      priceSummary: cloneHotelPriceSummary(input.priceSummary) || null,
-      propertySummary: cloneHotelPropertySummary(input.propertySummary) || null,
-      roomSummary: cloneHotelRoomSummary(input.roomSummary) || null,
-      inclusions: cloneStringArray(input.inclusions) || null,
-      providerMetadata: cloneHotelProviderMetadata(input.providerMetadata) || null,
-      assumedStayDates: input.assumedStayDates || undefined,
-      assumedOccupancy: input.assumedOccupancy || undefined,
-    }),
-  }
-}
-
-const buildCarEntity = (input: {
-  inventoryId: string
-  provider: string | null
-  title: string
-  subtitle: string | null
-  imageUrl: string | null
-  href: string | null
-  snapshotTimestamp: string | null
-  price: BookableEntityPrice
-  source: BookableEntitySource
-  priceSource?: BookablePriceSource
-  providerInventoryId: number | null
-  pickupLocationName?: string | null
-  dropoffLocationName?: string | null
-  pickupLocationType?: string | null
-  dropoffLocationType?: string | null
-  pickupAddressLine?: string | null
-  dropoffAddressLine?: string | null
-  transmissionType?: string | null
-  seatingCapacity?: number | null
-  luggageCapacity?: string | null
-  doors?: number | null
-  airConditioning?: boolean | null
-  fuelPolicy?: string | null
-  mileagePolicy?: string | null
-  ratePlanCode?: string | null
-  ratePlan?: string | null
-  policy?: CarPolicySummary | null
-  priceSummary?: CarPriceSummary | null
-  inclusions?: string[] | null
-  badges?: string[] | null
-  features?: string[] | null
-  providerMetadata?: CarProviderMetadata | null
-  assumedRentalWindow?: boolean
-  providerLocationId: string | null
-  pickupDateTime: string | null
-  dropoffDateTime: string | null
-  vehicleClass: string | null
-}): CarBookableEntity => {
-  const priceSource =
-    input.priceSource ||
-    resolvePriceSource(input.price, input.source === 'search' ? 'live' : 'snapshot')
-
-  return {
-    inventoryId: input.inventoryId,
-    vertical: 'car',
-    provider: input.provider,
-    title: assertBookableTitle(input.title),
-    subtitle: input.subtitle,
-    imageUrl: input.imageUrl,
-    href: input.href,
-    snapshotTimestamp: input.snapshotTimestamp,
-    price: input.price,
-    bookingContext: {
-      providerLocationId: input.providerLocationId,
-      pickupDateTime: input.pickupDateTime,
-      dropoffDateTime: input.dropoffDateTime,
-      vehicleClass: input.vehicleClass,
-    },
-    payload: buildBookableEntityPayload<CarBookableEntityPayload>({
-      source: input.source,
-      priceSource,
-      providerInventoryId: input.providerInventoryId,
-      pickupLocationName: toNullableText(input.pickupLocationName),
-      dropoffLocationName: toNullableText(input.dropoffLocationName),
-      pickupLocationType: toNullableText(input.pickupLocationType),
-      dropoffLocationType: toNullableText(input.dropoffLocationType),
-      pickupAddressLine: toNullableText(input.pickupAddressLine),
-      dropoffAddressLine: toNullableText(input.dropoffAddressLine),
-      transmissionType: toNullableText(input.transmissionType),
-      seatingCapacity: toPositiveInteger(input.seatingCapacity),
-      luggageCapacity: toNullableText(input.luggageCapacity),
-      doors: toPositiveInteger(input.doors),
-      airConditioning: toNullableBoolean(input.airConditioning),
-      fuelPolicy: toNullableText(input.fuelPolicy),
-      mileagePolicy: toNullableText(input.mileagePolicy),
-      ratePlanCode: toNullableText(input.ratePlanCode),
-      ratePlan: toNullableText(input.ratePlan),
-      policy: cloneCarPolicy(input.policy) || null,
-      priceSummary: cloneCarPriceSummary(input.priceSummary) || null,
-      inclusions: cloneStringArray(input.inclusions) || null,
-      badges: cloneStringArray(input.badges) || null,
-      features: cloneStringArray(input.features) || null,
-      providerMetadata: cloneCarProviderMetadata(input.providerMetadata) || null,
-      assumedRentalWindow: input.assumedRentalWindow || undefined,
-    }),
-  }
-}
-
-const readTripItemProviderInventoryId = (item: TripItem) => {
-  if (item.itemType === 'hotel') return item.hotelId
-  if (item.itemType === 'flight') return item.flightItineraryId
-  return item.carInventoryId
-}
+const readTripItemProviderInventoryId = (item: TripItem) => item.flightItineraryId
 
 const resolveTripItemPrice = (item: TripItem) => {
   const livePrice = buildBookableEntityPrice({
@@ -563,65 +291,10 @@ export const toBookableEntityFromTripCandidate = (
   const resolvedPrice = resolveTripCandidatePrice(candidate, options.priceDisplayText)
   const source = options.source || 'saved_item'
 
-  if (parsedInventory.vertical === 'flight') {
-    return assertBookableEntity(
-      buildFlightEntity({
-        inventoryId: candidate.inventoryId,
-        provider: toNullableText(options.provider) ?? toNullableText(metadata.carrier),
-        title: options.title || candidate.title || candidate.inventoryId,
-        subtitle: toNullableText(options.subtitle) ?? toNullableText(candidate.subtitle),
-        imageUrl: toNullableText(options.imageUrl) ?? toNullableText(candidate.imageUrl),
-        href: toNullableText(options.href),
-        snapshotTimestamp: normalizeTimestamp(options.snapshotTimestamp),
-        price: resolvedPrice.price,
-        source,
-        priceSource: resolvedPrice.priceSource,
-        providerInventoryId:
-          toPositiveInteger(candidate.providerInventoryId) ??
-          toPositiveInteger(metadata.providerInventoryId),
-        cabinClass: toNullableText(metadata.cabinClass),
-        fareCode: toNullableText(metadata.fareCode),
-        carrier: parsedInventory.airlineCode,
-        flightNumber: parsedInventory.flightNumber,
-        origin: parsedInventory.originCode,
-        destination: parsedInventory.destinationCode,
-        departDate: parsedInventory.departDate,
-      }),
-    )
-  }
-
-  if (parsedInventory.vertical === 'hotel') {
-    return assertBookableEntity(
-      buildHotelEntity({
-        inventoryId: candidate.inventoryId,
-        provider: toNullableText(options.provider) ?? toNullableText(metadata.provider),
-        title: options.title || candidate.title || candidate.inventoryId,
-        subtitle: toNullableText(options.subtitle) ?? toNullableText(candidate.subtitle),
-        imageUrl: toNullableText(options.imageUrl) ?? toNullableText(candidate.imageUrl),
-        href: toNullableText(options.href),
-        snapshotTimestamp: normalizeTimestamp(options.snapshotTimestamp),
-        price: resolvedPrice.price,
-        source,
-        priceSource: resolvedPrice.priceSource,
-        providerInventoryId:
-          toPositiveInteger(candidate.providerInventoryId) ??
-          toPositiveInteger(metadata.providerInventoryId),
-        hotelSlug: toNullableText(metadata.hotelSlug),
-        assumedStayDates: toNullableBoolean(metadata.assumedStayDates) || undefined,
-        assumedOccupancy: toNullableBoolean(metadata.assumedOccupancy) || undefined,
-        hotelId: parsedInventory.hotelId,
-        checkInDate: parsedInventory.checkInDate,
-        checkOutDate: parsedInventory.checkOutDate,
-        roomType: parsedInventory.roomType,
-        occupancy: parsedInventory.occupancy,
-      }),
-    )
-  }
-
   return assertBookableEntity(
-    buildCarEntity({
+    buildFlightEntity({
       inventoryId: candidate.inventoryId,
-      provider: toNullableText(options.provider) ?? toNullableText(metadata.provider),
+      provider: toNullableText(options.provider) ?? toNullableText(metadata.carrier),
       title: options.title || candidate.title || candidate.inventoryId,
       subtitle: toNullableText(options.subtitle) ?? toNullableText(candidate.subtitle),
       imageUrl: toNullableText(options.imageUrl) ?? toNullableText(candidate.imageUrl),
@@ -633,11 +306,13 @@ export const toBookableEntityFromTripCandidate = (
       providerInventoryId:
         toPositiveInteger(candidate.providerInventoryId) ??
         toPositiveInteger(metadata.providerInventoryId),
-      assumedRentalWindow: toNullableBoolean(metadata.assumedRentalWindow) || undefined,
-      providerLocationId: parsedInventory.providerLocationId,
-      pickupDateTime: parsedInventory.pickupDateTime,
-      dropoffDateTime: parsedInventory.dropoffDateTime,
-      vehicleClass: parsedInventory.vehicleClass,
+      cabinClass: toNullableText(metadata.cabinClass),
+      fareCode: toNullableText(metadata.fareCode),
+      carrier: parsedInventory.airlineCode,
+      flightNumber: parsedInventory.flightNumber,
+      origin: parsedInventory.originCode,
+      destination: parsedInventory.destinationCode,
+      departDate: parsedInventory.departDate,
     }),
   )
 }
@@ -660,184 +335,53 @@ export const toBookableEntityFromSearchEntity = (entity: SearchEntity): Bookable
 
   const parsedInventory = assertBookableInventory(entity.inventoryId, entity.vertical)
 
-  if (parsedInventory.vertical === 'flight') {
-    const flight = entity as FlightSearchEntity
-    const providerInventoryId = toPositiveInteger(flight.payload.providerInventoryId)
-    const routeFlightNumberFallback =
-      providerInventoryId != null && parsedInventory.flightNumber === String(providerInventoryId)
-        ? null
-        : parsedInventory.flightNumber
-    return assertBookableEntity(
-      buildFlightEntity({
-        inventoryId: flight.inventoryId,
-        provider: toNullableText(flight.provider),
-        title: flight.title,
-        subtitle: toNullableText(flight.subtitle),
-        imageUrl: toNullableText(flight.imageUrl),
-        href: toNullableText(flight.href),
-        snapshotTimestamp: normalizeTimestamp(flight.snapshotTimestamp),
-        price: buildBookableEntityPrice(flight.price),
-        source: 'search',
-        priceSource: 'live',
-        providerInventoryId,
-        cabinClass: toNullableText(flight.payload.cabinClass),
-        fareCode: toNullableText(flight.payload.fareCode),
-        departureAt: toNullableText(flight.payload.departureAt),
-        arrivalAt: toNullableText(flight.payload.arrivalAt),
-        itineraryType: flight.payload.itineraryType || null,
-        policy: cloneFlightPolicy(flight.payload.policy) || null,
-        segments: cloneFlightSegments(flight.payload.segments) || null,
-        providerMetadata: cloneFlightProviderMetadata(flight.payload.providerMetadata) || null,
-        carrier:
-          toNullableText(flight.payload.airlineCode) ??
-          toNullableText(flight.metadata.carrier) ??
-          parsedInventory.airlineCode,
-        flightNumber:
-          toNullableText(flight.payload.flightNumber) ??
-          toNullableText(flight.metadata.flightNumber) ??
-          routeFlightNumberFallback,
-        origin:
-          toNullableText(flight.route.origin) ??
-          toNullableText(flight.payload.originCode) ??
-          parsedInventory.originCode,
-        destination:
-          toNullableText(flight.route.destination) ??
-          toNullableText(flight.payload.destinationCode) ??
-          parsedInventory.destinationCode,
-        departDate:
-          toNullableText(flight.route.departDate) ??
-          toNullableText(flight.payload.departDate) ??
-          parsedInventory.departDate,
-      }),
-    )
-  }
-
-  if (parsedInventory.vertical === 'hotel') {
-    const hotel = entity as HotelSearchEntity
-    return assertBookableEntity(
-      buildHotelEntity({
-        inventoryId: hotel.inventoryId,
-        provider: toNullableText(hotel.provider),
-        title: hotel.title,
-        subtitle: toNullableText(hotel.subtitle),
-        imageUrl: toNullableText(hotel.imageUrl),
-        href: toNullableText(hotel.href),
-        snapshotTimestamp: normalizeTimestamp(hotel.snapshotTimestamp),
-        price: buildBookableEntityPrice(hotel.price),
-        source: 'search',
-        priceSource: 'live',
-        providerInventoryId: toPositiveInteger(hotel.payload.providerInventoryId),
-        hotelSlug: toNullableText(hotel.payload.hotelSlug),
-        providerOfferId: toNullableText(hotel.payload.providerOfferId),
-        ratePlanId: toNullableText(hotel.payload.ratePlanId),
-        ratePlan: toNullableText(hotel.payload.ratePlan),
-        boardType: toNullableText(hotel.payload.boardType),
-        cancellationPolicy: toNullableText(hotel.payload.cancellationPolicy),
-        policy: cloneHotelPolicy(hotel.payload.policy) || null,
-        priceSummary: cloneHotelPriceSummary(hotel.payload.priceSummary) || null,
-        propertySummary:
-          cloneHotelPropertySummary(hotel.payload.propertySummary) || null,
-        roomSummary: cloneHotelRoomSummary(hotel.payload.roomSummary) || null,
-        inclusions: cloneStringArray(hotel.payload.inclusions) || null,
-        providerMetadata:
-          cloneHotelProviderMetadata(hotel.payload.providerMetadata) || null,
-        assumedStayDates: hotel.payload.assumedStayDates || undefined,
-        assumedOccupancy: hotel.payload.assumedOccupancy || undefined,
-        hotelId:
-          toNullableText(hotel.payload.hotelId) ??
-          toNullableText(hotel.metadata.hotelId) ??
-          parsedInventory.hotelId,
-        checkInDate:
-          toNullableText(hotel.stay.checkInDate) ??
-          toNullableText(hotel.payload.checkInDate) ??
-          parsedInventory.checkInDate,
-        checkOutDate:
-          toNullableText(hotel.stay.checkOutDate) ??
-          toNullableText(hotel.payload.checkOutDate) ??
-          parsedInventory.checkOutDate,
-        roomType:
-          toNullableText(hotel.payload.roomType) ??
-          toNullableText(hotel.metadata.roomType) ??
-          parsedInventory.roomType,
-        occupancy:
-          toPositiveInteger(hotel.stay.occupancy) ??
-          toPositiveInteger(hotel.payload.occupancy) ??
-          parsedInventory.occupancy,
-      }),
-    )
-  }
-
-  const car = entity as CarSearchEntity
+  const flight = entity as FlightSearchEntity
+  const providerInventoryId = toPositiveInteger(flight.payload.providerInventoryId)
+  const routeFlightNumberFallback =
+    providerInventoryId != null && parsedInventory.flightNumber === String(providerInventoryId)
+      ? null
+      : parsedInventory.flightNumber
   return assertBookableEntity(
-    buildCarEntity({
-      inventoryId: car.inventoryId,
-      provider: toNullableText(car.provider),
-      title: car.title,
-      subtitle: toNullableText(car.subtitle),
-      imageUrl: toNullableText(car.imageUrl),
-      href: toNullableText(car.href),
-      snapshotTimestamp: normalizeTimestamp(car.snapshotTimestamp),
-      price: buildBookableEntityPrice(car.price),
+    buildFlightEntity({
+      inventoryId: flight.inventoryId,
+      provider: toNullableText(flight.provider),
+      title: flight.title,
+      subtitle: toNullableText(flight.subtitle),
+      imageUrl: toNullableText(flight.imageUrl),
+      href: toNullableText(flight.href),
+      snapshotTimestamp: normalizeTimestamp(flight.snapshotTimestamp),
+      price: buildBookableEntityPrice(flight.price),
       source: 'search',
-      providerInventoryId: toPositiveInteger(car.payload.providerInventoryId),
-      pickupLocationName:
-        toNullableText(car.payload.pickupLocationName) ??
-        toNullableText(car.metadata.pickupArea),
-      dropoffLocationName:
-        toNullableText(car.payload.dropoffLocationName) ??
-        toNullableText(car.metadata.dropoffArea) ??
-        toNullableText(car.metadata.pickupArea),
-      pickupLocationType:
-        toNullableText(car.payload.pickupLocationType) ??
-        toNullableText(car.metadata.pickupLocationType),
-      dropoffLocationType:
-        toNullableText(car.payload.dropoffLocationType) ??
-        toNullableText(car.metadata.dropoffLocationType) ??
-        toNullableText(car.metadata.pickupLocationType),
-      pickupAddressLine: toNullableText(car.payload.pickupAddressLine),
-      dropoffAddressLine:
-        toNullableText(car.payload.dropoffAddressLine) ??
-        toNullableText(car.payload.pickupAddressLine),
-      transmissionType:
-        toNullableText(car.payload.transmissionType) ??
-        toNullableText(car.metadata.transmission),
-      seatingCapacity:
-        toPositiveInteger(car.payload.seatingCapacity) ??
-        toPositiveInteger(car.metadata.seats),
-      luggageCapacity:
-        toNullableText(car.payload.luggageCapacity) ??
-        toNullableText(car.metadata.luggageCapacity),
-      doors:
-        toPositiveInteger(car.payload.doors) ??
-        toPositiveInteger(car.metadata.doors),
-      airConditioning: toNullableBoolean(car.payload.airConditioning),
-      fuelPolicy: toNullableText(car.payload.fuelPolicy),
-      mileagePolicy: toNullableText(car.payload.mileagePolicy),
-      ratePlanCode: toNullableText(car.payload.ratePlanCode),
-      ratePlan: toNullableText(car.payload.ratePlan),
-      policy: cloneCarPolicy(car.payload.policy) || null,
-      priceSummary: cloneCarPriceSummary(car.payload.priceSummary) || null,
-      inclusions: cloneStringArray(car.payload.inclusions) || null,
-      badges: cloneStringArray(car.payload.badges) || null,
-      features: cloneStringArray(car.payload.features) || null,
-      providerMetadata: cloneCarProviderMetadata(car.payload.providerMetadata) || null,
-      assumedRentalWindow: car.payload.assumedRentalWindow || undefined,
-      providerLocationId:
-        toNullableText(car.payload.providerLocationId) ??
-        toNullableText(car.metadata.providerLocationId) ??
-        parsedInventory.providerLocationId,
-      pickupDateTime:
-        toNullableText(car.rental.pickupDateTime) ??
-        toNullableText(car.payload.pickupDateTime) ??
-        parsedInventory.pickupDateTime,
-      dropoffDateTime:
-        toNullableText(car.rental.dropoffDateTime) ??
-        toNullableText(car.payload.dropoffDateTime) ??
-        parsedInventory.dropoffDateTime,
-      vehicleClass:
-        toNullableText(car.payload.vehicleClass) ??
-        toNullableText(car.metadata.vehicleClass) ??
-        parsedInventory.vehicleClass,
+      priceSource: 'live',
+      providerInventoryId,
+      cabinClass: toNullableText(flight.payload.cabinClass),
+      fareCode: toNullableText(flight.payload.fareCode),
+      departureAt: toNullableText(flight.payload.departureAt),
+      arrivalAt: toNullableText(flight.payload.arrivalAt),
+      itineraryType: flight.payload.itineraryType || null,
+      policy: cloneFlightPolicy(flight.payload.policy) || null,
+      segments: cloneFlightSegments(flight.payload.segments) || null,
+      providerMetadata: cloneFlightProviderMetadata(flight.payload.providerMetadata) || null,
+      carrier:
+        toNullableText(flight.payload.airlineCode) ??
+        toNullableText(flight.metadata.carrier) ??
+        parsedInventory.airlineCode,
+      flightNumber:
+        toNullableText(flight.payload.flightNumber) ??
+        toNullableText(flight.metadata.flightNumber) ??
+        routeFlightNumberFallback,
+      origin:
+        toNullableText(flight.route.origin) ??
+        toNullableText(flight.payload.originCode) ??
+        parsedInventory.originCode,
+      destination:
+        toNullableText(flight.route.destination) ??
+        toNullableText(flight.payload.destinationCode) ??
+        parsedInventory.destinationCode,
+      departDate:
+        toNullableText(flight.route.departDate) ??
+        toNullableText(flight.payload.departDate) ??
+        parsedInventory.departDate,
     }),
   )
 }
@@ -848,63 +392,10 @@ export const toBookableEntityFromTripItem = (item: TripItem): BookableEntity => 
   const resolvedPrice = resolveTripItemPrice(item)
   const providerInventoryId = readTripItemProviderInventoryId(item)
 
-  if (parsedInventory.vertical === 'flight') {
-    return assertBookableEntity(
-      buildFlightEntity({
-        inventoryId: item.inventoryId,
-        provider: toNullableText(metadata.carrier) ?? toNullableText(metadata.provider),
-        title: item.title,
-        subtitle: toNullableText(item.subtitle),
-        imageUrl: toNullableText(item.imageUrl),
-        href: toNullableText(metadata.href),
-        snapshotTimestamp: normalizeTimestamp(item.snapshotTimestamp),
-        price: resolvedPrice.price,
-        source: 'trip_item',
-        priceSource: resolvedPrice.priceSource,
-        providerInventoryId:
-          toPositiveInteger(providerInventoryId) ??
-          toPositiveInteger(metadata.providerInventoryId),
-        cabinClass: toNullableText(metadata.cabinClass),
-        fareCode: toNullableText(metadata.fareCode),
-        carrier: parsedInventory.airlineCode,
-        flightNumber: parsedInventory.flightNumber,
-        origin: parsedInventory.originCode,
-        destination: parsedInventory.destinationCode,
-        departDate: parsedInventory.departDate,
-      }),
-    )
-  }
-
-  if (parsedInventory.vertical === 'hotel') {
-    return assertBookableEntity(
-      buildHotelEntity({
-        inventoryId: item.inventoryId,
-        provider: toNullableText(metadata.provider),
-        title: item.title,
-        subtitle: toNullableText(item.subtitle),
-        imageUrl: toNullableText(item.imageUrl),
-        href: toNullableText(metadata.href),
-        snapshotTimestamp: normalizeTimestamp(item.snapshotTimestamp),
-        price: resolvedPrice.price,
-        source: 'trip_item',
-        priceSource: resolvedPrice.priceSource,
-        providerInventoryId:
-          toPositiveInteger(providerInventoryId) ??
-          toPositiveInteger(metadata.providerInventoryId),
-        hotelSlug: toNullableText(metadata.hotelSlug),
-        hotelId: parsedInventory.hotelId,
-        checkInDate: parsedInventory.checkInDate,
-        checkOutDate: parsedInventory.checkOutDate,
-        roomType: parsedInventory.roomType,
-        occupancy: parsedInventory.occupancy,
-      }),
-    )
-  }
-
   return assertBookableEntity(
-    buildCarEntity({
+    buildFlightEntity({
       inventoryId: item.inventoryId,
-      provider: toNullableText(metadata.provider),
+      provider: toNullableText(metadata.carrier) ?? toNullableText(metadata.provider),
       title: item.title,
       subtitle: toNullableText(item.subtitle),
       imageUrl: toNullableText(item.imageUrl),
@@ -916,10 +407,13 @@ export const toBookableEntityFromTripItem = (item: TripItem): BookableEntity => 
       providerInventoryId:
         toPositiveInteger(providerInventoryId) ??
         toPositiveInteger(metadata.providerInventoryId),
-      providerLocationId: parsedInventory.providerLocationId,
-      pickupDateTime: parsedInventory.pickupDateTime,
-      dropoffDateTime: parsedInventory.dropoffDateTime,
-      vehicleClass: parsedInventory.vehicleClass,
+      cabinClass: toNullableText(metadata.cabinClass),
+      fareCode: toNullableText(metadata.fareCode),
+      carrier: parsedInventory.airlineCode,
+      flightNumber: parsedInventory.flightNumber,
+      origin: parsedInventory.originCode,
+      destination: parsedInventory.destinationCode,
+      departDate: parsedInventory.departDate,
     }),
   )
 }
@@ -959,57 +453,8 @@ export const toBookableEntityFromSavedItem = (
     displayText: item.price,
   })
 
-  if (parsedInventory.vertical === 'flight') {
-    return assertBookableEntity(
-      buildFlightEntity({
-        inventoryId: savedInventoryId,
-        provider: base.provider,
-        title: base.title,
-        subtitle: base.subtitle,
-        imageUrl: base.imageUrl,
-        href: base.href,
-        snapshotTimestamp: base.snapshotTimestamp,
-        price: displayPrice,
-        source: 'saved_item',
-        priceSource: 'display_only',
-        providerInventoryId: null,
-        cabinClass: null,
-        fareCode: null,
-        carrier: parsedInventory.airlineCode,
-        flightNumber: parsedInventory.flightNumber,
-        origin: parsedInventory.originCode,
-        destination: parsedInventory.destinationCode,
-        departDate: parsedInventory.departDate,
-      }),
-    )
-  }
-
-  if (parsedInventory.vertical === 'hotel') {
-    return assertBookableEntity(
-      buildHotelEntity({
-        inventoryId: savedInventoryId,
-        provider: base.provider,
-        title: base.title,
-        subtitle: base.subtitle,
-        imageUrl: base.imageUrl,
-        href: base.href,
-        snapshotTimestamp: base.snapshotTimestamp,
-        price: displayPrice,
-        source: 'saved_item',
-        priceSource: 'display_only',
-        providerInventoryId: null,
-        hotelSlug: null,
-        hotelId: parsedInventory.hotelId,
-        checkInDate: parsedInventory.checkInDate,
-        checkOutDate: parsedInventory.checkOutDate,
-        roomType: parsedInventory.roomType,
-        occupancy: parsedInventory.occupancy,
-      }),
-    )
-  }
-
   return assertBookableEntity(
-    buildCarEntity({
+    buildFlightEntity({
       inventoryId: savedInventoryId,
       provider: base.provider,
       title: base.title,
@@ -1021,10 +466,13 @@ export const toBookableEntityFromSavedItem = (
       source: 'saved_item',
       priceSource: 'display_only',
       providerInventoryId: null,
-      providerLocationId: parsedInventory.providerLocationId,
-      pickupDateTime: parsedInventory.pickupDateTime,
-      dropoffDateTime: parsedInventory.dropoffDateTime,
-      vehicleClass: parsedInventory.vehicleClass,
+      cabinClass: null,
+      fareCode: null,
+      carrier: parsedInventory.airlineCode,
+      flightNumber: parsedInventory.flightNumber,
+      origin: parsedInventory.originCode,
+      destination: parsedInventory.destinationCode,
+      departDate: parsedInventory.departDate,
     }),
   )
 }
@@ -1081,37 +529,16 @@ export const isBookableEntity = (value: unknown): value is BookableEntity => {
 
   if (!hasNullablePositiveInteger(value.payload.providerInventoryId)) return false
 
-  if (vertical === 'flight') {
-    return (
-      hasNullableString(value.bookingContext.carrier) &&
-      hasNullableString(value.bookingContext.flightNumber) &&
-      hasNullableString(value.bookingContext.origin) &&
-      hasNullableString(value.bookingContext.destination) &&
-      hasNullableString(value.bookingContext.departDate) &&
-      hasOptionalNullableString(value.payload.cabinClass) &&
-      hasOptionalNullableString(value.payload.fareCode)
-    )
-  }
-
-  if (vertical === 'hotel') {
-    return (
-      hasNullableString(value.bookingContext.hotelId) &&
-      hasNullableString(value.bookingContext.checkInDate) &&
-      hasNullableString(value.bookingContext.checkOutDate) &&
-      hasNullableString(value.bookingContext.roomType) &&
-      hasNullablePositiveInteger(value.bookingContext.occupancy) &&
-      hasOptionalNullableString(value.payload.hotelSlug) &&
-      hasOptionalBoolean(value.payload.assumedStayDates) &&
-      hasOptionalBoolean(value.payload.assumedOccupancy)
-    )
-  }
+  if (vertical !== 'flight') return false
 
   return (
-    hasNullableString(value.bookingContext.providerLocationId) &&
-    hasNullableString(value.bookingContext.pickupDateTime) &&
-    hasNullableString(value.bookingContext.dropoffDateTime) &&
-    hasNullableString(value.bookingContext.vehicleClass) &&
-    hasOptionalBoolean(value.payload.assumedRentalWindow)
+    hasNullableString(value.bookingContext.carrier) &&
+    hasNullableString(value.bookingContext.flightNumber) &&
+    hasNullableString(value.bookingContext.origin) &&
+    hasNullableString(value.bookingContext.destination) &&
+    hasNullableString(value.bookingContext.departDate) &&
+    hasOptionalNullableString(value.payload.cabinClass) &&
+    hasOptionalNullableString(value.payload.fareCode)
   )
 }
 
@@ -1139,6 +566,3 @@ const hasOptionalNullableString = (
 
 const hasNullablePositiveInteger = (value: unknown): value is number | null =>
   value === null || (typeof value === 'number' && Number.isInteger(value) && value > 0)
-
-const hasOptionalBoolean = (value: unknown): value is boolean | undefined =>
-  value === undefined || value === true || value === false

@@ -11,38 +11,38 @@ const persistenceSnapshotModule: typeof import('./trip-persistence-snapshot.ts')
   new URL('./trip-persistence-snapshot.ts', import.meta.url).href
 )
 
-const { buildHotelInventoryId } = inventoryIdModule
+const { buildFlightInventoryId } = inventoryIdModule
 const { toBookableEntityFromTripCandidate } = bookableEntityModule
 const {
-  buildHotelTripItemAvailabilitySnapshot,
+  buildFlightTripItemAvailabilitySnapshot,
   buildTripItemInventorySnapshotModel,
+  normalizeStoredTripItemAvailabilitySnapshot,
 } = persistenceSnapshotModule
 
 test('builds a persisted trip item inventory snapshot model from canonical bookable data', () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-05-12',
-    checkOutDate: '2026-05-16',
-    roomType: 'suite',
-    occupancy: 2,
+  const inventoryId = buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber: '555',
+    departDate: '2026-05-12',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
   })
 
   const bookableEntity = toBookableEntityFromTripCandidate(
     {
-      itemType: 'hotel',
+      itemType: 'flight',
       inventoryId,
       providerInventoryId: 555,
       startDate: '2026-05-12',
-      endDate: '2026-05-16',
+      endDate: '2026-05-12',
       priceCents: 124900,
       currencyCode: 'USD',
-      title: 'Andacity Suites',
-      subtitle: 'Downtown stay',
-      imageUrl: 'https://example.com/hotel.jpg',
-      meta: ['Suite', 'Free cancellation'],
+      title: 'Delta 555',
+      subtitle: 'New York → Los Angeles',
+      meta: ['Nonstop', 'Economy'],
       metadata: {
-        provider: 'hotelbeds',
-        hotelSlug: 'andacity-suites',
+        cabinClass: 'economy',
+        fareCode: 'standard',
       },
     },
     {
@@ -53,60 +53,59 @@ test('builds a persisted trip item inventory snapshot model from canonical booka
 
   const snapshot = buildTripItemInventorySnapshotModel({
     id: 42,
-    itemType: 'hotel',
+    itemType: 'flight',
     inventoryId,
     providerInventoryId: 555,
-    hotelAvailabilitySnapshotId: 81,
     bookableEntity,
     availabilitySnapshot: {
-      hotelAvailabilitySnapshotId: 81,
       snapshotTimestamp: '2026-03-16T18:30:00.000Z',
-      checkInStart: '2026-05-10',
-      checkInEnd: '2026-05-20',
-      minNights: 2,
-      maxNights: 7,
-      blockedWeekdays: [2, 4],
+      serviceDate: '2026-05-12',
+      departureAt: '2026-05-12T13:05:00.000Z',
+      arrivalAt: '2026-05-12T19:20:00.000Z',
+      seatsRemaining: 7,
+      itineraryType: 'one-way',
     },
   })
 
   assert.equal(snapshot?.id, 42)
   assert.equal(snapshot?.providerInventoryId, 555)
-  assert.equal(snapshot?.hotelAvailabilitySnapshotId, 81)
   assert.equal(snapshot?.bookableEntity?.inventoryId, inventoryId)
-  assert.equal(snapshot?.availability?.itemType, 'hotel')
+  assert.equal(snapshot?.availability?.itemType, 'flight')
 
-  if (!snapshot || !snapshot.availability || snapshot.availability.itemType !== 'hotel') {
-    assert.fail('expected a persisted hotel availability snapshot')
+  if (!snapshot || !snapshot.availability) {
+    assert.fail('expected a persisted flight availability snapshot')
   }
 
-  assert.equal(snapshot.availability.checkInStart, '2026-05-10')
-  assert.equal(snapshot.availability.maxNights, 7)
-  assert.deepEqual(snapshot.availability.blockedWeekdays, [2, 4])
+  assert.equal(snapshot.availability.source, 'flight_inventory')
+  assert.equal(snapshot.availability.serviceDate, '2026-05-12')
+  assert.equal(snapshot.availability.departureAt, '2026-05-12T13:05:00.000Z')
+  assert.equal(snapshot.availability.seatsRemaining, 7)
+  assert.equal(snapshot.availability.itineraryType, 'one-way')
 })
 
-test('returns null for empty hotel availability snapshots and rejects mismatched bookable entities', () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 777,
-    checkInDate: '2026-06-01',
-    checkOutDate: '2026-06-03',
-    roomType: 'queen',
-    occupancy: 2,
+test('returns null for empty flight availability snapshots and rejects mismatched bookable entities', () => {
+  const inventoryId = buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber: '777',
+    departDate: '2026-06-01',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
   })
 
-  const emptyAvailability = buildHotelTripItemAvailabilitySnapshot({})
+  const emptyAvailability = buildFlightTripItemAvailabilitySnapshot({})
   assert.equal(emptyAvailability, null)
 
   const mismatchedEntity = toBookableEntityFromTripCandidate(
     {
-      itemType: 'hotel',
-      inventoryId: buildHotelInventoryId({
-        hotelId: 778,
-        checkInDate: '2026-06-01',
-        checkOutDate: '2026-06-03',
-        roomType: 'queen',
-        occupancy: 2,
+      itemType: 'flight',
+      inventoryId: buildFlightInventoryId({
+        airlineCode: 'DL',
+        flightNumber: '778',
+        departDate: '2026-06-01',
+        originCode: 'JFK',
+        destinationCode: 'LAX',
       }),
-      title: 'Wrong hotel',
+      title: 'Wrong flight',
       currencyCode: 'USD',
     },
     {
@@ -115,7 +114,7 @@ test('returns null for empty hotel availability snapshots and rejects mismatched
   )
 
   const snapshot = buildTripItemInventorySnapshotModel({
-    itemType: 'hotel',
+    itemType: 'flight',
     inventoryId,
     providerInventoryId: 777,
     bookableEntity: mismatchedEntity,
@@ -125,4 +124,47 @@ test('returns null for empty hotel availability snapshots and rejects mismatched
   assert.equal(snapshot?.providerInventoryId, 777)
   assert.equal(snapshot?.bookableEntity, null)
   assert.equal(snapshot?.availability, null)
+})
+
+test('ignores unknown fields and unknown item types in stored snapshots', () => {
+  const inventoryId = buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber: '901',
+    departDate: '2026-07-04',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
+  })
+
+  const snapshot = buildTripItemInventorySnapshotModel({
+    itemType: 'flight',
+    inventoryId,
+    providerInventoryId: 901,
+    bookableEntity: { vertical: 'unknown', inventoryId },
+    availabilitySnapshot: {
+      serviceDate: '2026-07-04',
+      seatsRemaining: 3,
+      checkInStart: '2026-07-01',
+      blockedWeekdays: [2, 4],
+    },
+  })
+
+  assert.equal(snapshot?.bookableEntity, null)
+  assert.deepEqual(snapshot?.availability, {
+    itemType: 'flight',
+    source: 'flight_inventory',
+    snapshotTimestamp: null,
+    serviceDate: '2026-07-04',
+    departureAt: null,
+    arrivalAt: null,
+    seatsRemaining: 3,
+    itineraryType: null,
+  })
+
+  assert.equal(
+    normalizeStoredTripItemAvailabilitySnapshot('unsupported' as never, {
+      snapshotTimestamp: '2026-03-16T18:30:00.000Z',
+      checkInStart: '2026-07-01',
+    }),
+    null,
+  )
 })

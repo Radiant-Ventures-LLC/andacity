@@ -14,39 +14,50 @@ const searchEntityModule: typeof import('../search/search-entity.ts') = await im
   new URL('../search/search-entity.ts', import.meta.url).href
 )
 
-const { buildHotelInventoryId } = inventoryIdModule
+const { buildFlightInventoryId } = inventoryIdModule
 const { detectPriceDrift } = detectPriceDriftModule
 const { toBookableEntityFromSearchEntity } = bookableEntityModule
-const { toHotelSearchEntity } = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 
-const buildHotelEntity = (inventoryId: string) =>
+const buildInventoryId = () =>
+  buildFlightInventoryId({
+    airlineCode: 'DL',
+    flightNumber: '123',
+    departDate: '2026-04-01',
+    originCode: 'JFK',
+    destinationCode: 'LAX',
+  })
+
+const buildFlightEntity = () =>
   toBookableEntityFromSearchEntity(
-    toHotelSearchEntity(
+    toFlightSearchEntity(
       {
-        inventoryId: 555,
-        slug: 'ace-hotel',
-        name: 'Ace Hotel',
-        neighborhood: 'Downtown',
-        stars: 4,
-        rating: 8.9,
-        reviewCount: 321,
-        priceFrom: 189,
+        itineraryId: 321,
+        airline: 'Delta',
+        airlineCode: 'DL',
+        flightNumber: '123',
+        serviceDate: '2026-04-01',
+        origin: 'JFK',
+        destination: 'LAX',
+        originCode: 'JFK',
+        destinationCode: 'LAX',
+        stops: 0,
+        duration: '6h 5m',
+        cabinClass: 'economy',
+        fareCode: 'standard',
+        price: 399,
         currency: 'USD',
-        image: '/img/hotel.jpg',
       },
       {
-        checkInDate: '2026-04-01',
-        checkOutDate: '2026-04-05',
-        occupancy: 2,
-        roomType: 'suite',
-        priceAmountCents: 18900,
+        departDate: '2026-04-01',
+        priceAmountCents: 39900,
         snapshotTimestamp: '2026-03-13T18:30:00.000Z',
       },
     ),
   )
 
 const buildProvider = (fetchPrice: () => Promise<import('~/types/pricing').PriceQuote | null>) => ({
-  provider: 'hotel',
+  provider: 'flight',
   async search() {
     return []
   },
@@ -57,26 +68,20 @@ const buildProvider = (fetchPrice: () => Promise<import('~/types/pricing').Price
 })
 
 test('returns valid when the stored snapshot matches the live provider price', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
+  const inventoryId = buildInventoryId()
 
   const result = await detectPriceDrift(
     inventoryId,
     {
       currency: 'USD',
-      amount: 189,
+      amount: 399,
     },
     {
-      resolveInventoryFn: async () => buildHotelEntity(inventoryId),
+      resolveInventoryFn: async () => buildFlightEntity(),
       getProviderFn: () =>
         buildProvider(async () => ({
           currency: 'USD',
-          amount: 189,
+          amount: 399,
         })),
     },
   )
@@ -84,35 +89,29 @@ test('returns valid when the stored snapshot matches the live provider price', a
   assert.equal(result.status, 'valid')
   assert.deepEqual(result.oldPrice, {
     currency: 'USD',
-    amount: 189,
+    amount: 399,
   })
   assert.deepEqual(result.newPrice, {
     currency: 'USD',
-    amount: 189,
+    amount: 399,
   })
 })
 
 test('returns price_changed when the provider price differs from the snapshot', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
+  const inventoryId = buildInventoryId()
 
   const result = await detectPriceDrift(
     inventoryId,
     {
       currency: 'USD',
-      amount: 189,
+      amount: 399,
     },
     {
-      resolveInventoryFn: async () => buildHotelEntity(inventoryId),
+      resolveInventoryFn: async () => buildFlightEntity(),
       getProviderFn: () =>
         buildProvider(async () => ({
           currency: 'USD',
-          amount: 219,
+          amount: 429,
         })),
     },
   )
@@ -120,31 +119,25 @@ test('returns price_changed when the provider price differs from the snapshot', 
   assert.equal(result.status, 'price_changed')
   assert.deepEqual(result.newPrice, {
     currency: 'USD',
-    amount: 219,
+    amount: 429,
   })
 })
 
 test('returns unavailable when the inventory no longer resolves', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
+  const inventoryId = buildInventoryId()
 
   const result = await detectPriceDrift(
     inventoryId,
     {
       currency: 'USD',
-      amount: 189,
+      amount: 399,
     },
     {
       resolveInventoryFn: async () => null,
       getProviderFn: () =>
         buildProvider(async () => ({
           currency: 'USD',
-          amount: 189,
+          amount: 399,
         })),
     },
   )
@@ -153,24 +146,19 @@ test('returns unavailable when the inventory no longer resolves', async () => {
   assert.equal(result.newPrice, null)
 })
 
-test('fails safely when inventory resolution throws', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
+test('returns unavailable for an inventory id from a retired vertical', async () => {
+  let resolveCalls = 0
 
   const result = await detectPriceDrift(
-    inventoryId,
+    'hotel:555:2026-04-01:2026-04-05:suite:2',
     {
       currency: 'USD',
       amount: 189,
     },
     {
       resolveInventoryFn: async () => {
-        throw new Error('resolver timeout')
+        resolveCalls += 1
+        return buildFlightEntity()
       },
       getProviderFn: () =>
         buildProvider(async () => ({
@@ -182,25 +170,45 @@ test('fails safely when inventory resolution throws', async () => {
 
   assert.equal(result.status, 'unavailable')
   assert.equal(result.newPrice, null)
+  assert.equal(resolveCalls, 0)
 })
 
-test('fails safely when the provider price lookup throws', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
+test('fails safely when inventory resolution throws', async () => {
+  const inventoryId = buildInventoryId()
 
   const result = await detectPriceDrift(
     inventoryId,
     {
       currency: 'USD',
-      amount: 189,
+      amount: 399,
     },
     {
-      resolveInventoryFn: async () => buildHotelEntity(inventoryId),
+      resolveInventoryFn: async () => {
+        throw new Error('resolver timeout')
+      },
+      getProviderFn: () =>
+        buildProvider(async () => ({
+          currency: 'USD',
+          amount: 399,
+        })),
+    },
+  )
+
+  assert.equal(result.status, 'unavailable')
+  assert.equal(result.newPrice, null)
+})
+
+test('fails safely when the provider price lookup throws', async () => {
+  const inventoryId = buildInventoryId()
+
+  const result = await detectPriceDrift(
+    inventoryId,
+    {
+      currency: 'USD',
+      amount: 399,
+    },
+    {
+      resolveInventoryFn: async () => buildFlightEntity(),
       getProviderFn: () =>
         buildProvider(async () => {
           throw new Error('provider timeout')
@@ -213,26 +221,20 @@ test('fails safely when the provider price lookup throws', async () => {
 })
 
 test('tolerates small rounding noise without flagging a price change', async () => {
-  const inventoryId = buildHotelInventoryId({
-    hotelId: 555,
-    checkInDate: '2026-04-01',
-    checkOutDate: '2026-04-05',
-    roomType: 'suite',
-    occupancy: 2,
-  })
+  const inventoryId = buildInventoryId()
 
   const result = await detectPriceDrift(
     inventoryId,
     {
       currency: 'USD',
-      amount: 189,
+      amount: 399,
     },
     {
-      resolveInventoryFn: async () => buildHotelEntity(inventoryId),
+      resolveInventoryFn: async () => buildFlightEntity(),
       getProviderFn: () =>
         buildProvider(async () => ({
           currency: 'USD',
-          amount: 189.01,
+          amount: 399.01,
         })),
     },
   )

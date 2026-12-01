@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type {
-  CarBookableEntity,
-  FlightBookableEntity,
-  HotelBookableEntity,
-} from '~/types/bookable-entity'
+import type { FlightBookableEntity } from '~/types/bookable-entity'
 import type { TripItem } from '~/types/trips/trip'
 
 const searchEntityModule: typeof import('../search/search-entity.ts') = await import(
@@ -33,11 +29,7 @@ const validateBookingSessionModule: typeof import('./validateBookingSession.ts')
   new URL('./validateBookingSession.ts', import.meta.url).href
 )
 
-const {
-  toCarSearchEntity,
-  toFlightSearchEntity,
-  toHotelSearchEntity,
-} = searchEntityModule
+const { toFlightSearchEntity } = searchEntityModule
 
 const { toBookableEntityFromSearchEntity } = bookableEntityModule
 const { createInMemoryBookingSessionStore } = bookingSessionStoreModule
@@ -49,65 +41,16 @@ const { validateBookingSession } = validateBookingSessionModule
 
 const CHECKED_AT = '2026-03-13T18:30:00.000Z'
 
-const buildHotelEntity = (): HotelBookableEntity =>
-  toBookableEntityFromSearchEntity(
-    toHotelSearchEntity(
-      {
-        inventoryId: 555,
-        slug: 'ace-hotel',
-        name: 'Ace Hotel',
-        neighborhood: 'Downtown',
-        stars: 4,
-        rating: 8.9,
-        reviewCount: 321,
-        priceFrom: 199,
-        currency: 'USD',
-        image: '/img/hotel.jpg',
-      },
-      {
-        checkInDate: '2026-04-01',
-        checkOutDate: '2026-04-05',
-        occupancy: 2,
-        roomType: 'king-suite',
-        priceAmountCents: 79600,
-        snapshotTimestamp: CHECKED_AT,
-        providerName: 'stayz',
-        providerOfferId: 'ace-flex-king',
-        ratePlanId: 'flex-king',
-        ratePlan: 'Flexible King',
-        boardType: 'breakfast',
-        cancellationPolicy: 'free-cancel',
-        providerMetadata: {
-          providerName: 'stayz',
-          providerHotelId: 'ace-555',
-          providerOfferId: 'ace-flex-king',
-          ratePlanId: 'flex-king',
-          boardType: 'breakfast',
-          cancellationPolicy: 'free-cancel',
-          checkInDate: '2026-04-01',
-          checkOutDate: '2026-04-05',
-          occupancy: 2,
-        },
-        priceSummary: {
-          nightlyBaseCents: 19900,
-          totalBaseCents: 79600,
-          taxesCents: 6200,
-          mandatoryFeesCents: 1800,
-          totalPriceCents: 87600,
-          nights: 4,
-        },
-      },
-    ),
-  ) as HotelBookableEntity
-
-const buildFlightEntity = (): FlightBookableEntity =>
+const buildFlightEntity = (
+  overrides: { itineraryId?: number; flightNumber?: string } = {},
+): FlightBookableEntity =>
   toBookableEntityFromSearchEntity(
     toFlightSearchEntity(
       {
-        itineraryId: 321,
+        itineraryId: overrides.itineraryId ?? 321,
         airline: 'SkyJet',
         airlineCode: 'SJ',
-        flightNumber: '120',
+        flightNumber: overrides.flightNumber ?? '120',
         serviceDate: '2026-04-01',
         origin: 'Denver',
         destination: 'Seattle',
@@ -128,50 +71,21 @@ const buildFlightEntity = (): FlightBookableEntity =>
     ),
   ) as FlightBookableEntity
 
-const buildCarEntity = (): CarBookableEntity =>
-  toBookableEntityFromSearchEntity(
-    toCarSearchEntity(
-      {
-        inventoryId: 777,
-        locationId: 'phx-airport',
-        slug: 'hertz-phx',
-        name: 'Hertz',
-        pickupArea: 'Phoenix Sky Harbor',
-        vehicleName: 'Toyota RAV4',
-        category: 'SUV',
-        transmission: 'Automatic',
-        seats: 5,
-        priceFrom: 67,
-        currency: 'USD',
-        image: '/img/car.jpg',
-      },
-      {
-        providerLocationId: 'phx-airport',
-        pickupDateTime: '2026-04-01T10:00',
-        dropoffDateTime: '2026-04-05T10:00',
-        vehicleClass: 'suv',
-        priceAmountCents: 26800,
-        snapshotTimestamp: CHECKED_AT,
-        assumedRentalWindow: false,
-      },
-    ),
-  ) as CarBookableEntity
-
-const buildHotelTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
-  const entity = buildHotelEntity()
+const buildFlightTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
+  const entity = buildFlightEntity()
 
   return {
     id: 91,
     tripId: 12,
-    itemType: 'hotel',
+    itemType: 'flight',
     inventoryId: entity.inventoryId,
     bookingSessionId: null,
     position: 0,
     locked: false,
     title: entity.title,
     subtitle: entity.subtitle,
-    startDate: entity.bookingContext.checkInDate,
-    endDate: entity.bookingContext.checkOutDate,
+    startDate: entity.bookingContext.departDate,
+    endDate: entity.bookingContext.departDate,
     snapshotPriceCents: entity.price.amountCents || 0,
     snapshotCurrencyCode: entity.price.currency || 'USD',
     snapshotTimestamp: entity.snapshotTimestamp || CHECKED_AT,
@@ -204,18 +118,14 @@ const buildHotelTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
     issues: [],
     startCityName: null,
     endCityName: null,
-    liveCarLocationType: null,
-    liveCarLocationName: null,
-    hotelId: Number(entity.bookingContext.hotelId),
-    flightItineraryId: null,
-    carInventoryId: null,
+    flightItineraryId: entity.payload.providerInventoryId,
     liveFlightServiceDate: null,
     liveFlightDepartureAt: null,
     liveFlightArrivalAt: null,
     liveFlightItineraryType: null,
     inventorySnapshot: null,
     metadata: {
-      provider: 'stayz',
+      carrier: 'SkyJet',
     },
     createdAt: CHECKED_AT,
     updatedAt: CHECKED_AT,
@@ -225,11 +135,11 @@ const buildHotelTripItem = (overrides: Partial<TripItem> = {}): TripItem => {
 
 test('creates an active booking session with canonical entity, live price, and provider metadata', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
 
   const session = await createBookingSession(entity.inventoryId, {
     store,
-    sessionIdFactory: () => 'session-hotel',
+    sessionIdFactory: () => 'session-flight',
     resolveInventoryRecordFn: async () => ({
       entity,
       checkedAt: CHECKED_AT,
@@ -239,30 +149,29 @@ test('creates an active booking session with canonical entity, live price, and p
       status: 'valid',
       oldPrice: {
         currency: 'USD',
-        amount: 796,
+        amount: 229,
       },
       newPrice: {
         currency: 'USD',
-        amount: 876,
-        nightly: 199,
-        nights: 4,
-        taxes: 62,
-        fees: 18,
+        amount: 241,
+        taxes: 9,
+        fees: 3,
       },
     }),
   })
 
   assert.ok(session)
-  assert.equal(session.sessionId, 'session-hotel')
+  assert.equal(session.sessionId, 'session-flight')
   assert.equal(session.status, 'active')
   assert.equal(session.inventoryId, entity.inventoryId)
   assert.equal(session.entity.inventoryId, entity.inventoryId)
-  assert.equal(session.price.amount, 876)
-  assert.equal(session.providerMetadata.providerOfferId, 'ace-flex-king')
-  assert.equal(session.providerMetadata.ratePlanId, 'flex-king')
+  assert.equal(session.price.amount, 241)
+  assert.equal(session.providerMetadata.carrier, 'SJ')
+  assert.equal(session.providerMetadata.flightNumber, '120')
+  assert.equal(session.providerMetadata.fareCode, 'basic')
   assert.equal(validateBookingSession(session, { now: CHECKED_AT }), true)
 
-  const stored = await getBookingSession('session-hotel', { store, now: CHECKED_AT })
+  const stored = await getBookingSession('session-flight', { store, now: CHECKED_AT })
   assert.deepEqual(stored, session)
 })
 
@@ -326,7 +235,7 @@ test('keeps canonical flight fallback tokens available for session metadata when
 
 test('returns null when inventory cannot be resolved or is unavailable', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
 
   const missing = await createBookingSession(entity.inventoryId, {
     store,
@@ -336,7 +245,7 @@ test('returns null when inventory cannot be resolved or is unavailable', async (
       oldPrice: null,
       newPrice: {
         currency: 'USD',
-        amount: 876,
+        amount: 241,
       },
     }),
   })
@@ -355,7 +264,7 @@ test('returns null when inventory cannot be resolved or is unavailable', async (
       oldPrice: null,
       newPrice: {
         currency: 'USD',
-        amount: 876,
+        amount: 241,
       },
     }),
   })
@@ -365,7 +274,7 @@ test('returns null when inventory cannot be resolved or is unavailable', async (
 
 test('fails closed when live pricing reports drift or throws', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
 
   const drifted = await createBookingSession(entity.inventoryId, {
     store,
@@ -378,11 +287,11 @@ test('fails closed when live pricing reports drift or throws', async () => {
       status: 'price_changed',
       oldPrice: {
         currency: 'USD',
-        amount: 796,
+        amount: 229,
       },
       newPrice: {
         currency: 'USD',
-        amount: 899,
+        amount: 259,
       },
     }),
   })
@@ -406,7 +315,7 @@ test('fails closed when live pricing reports drift or throws', async () => {
 
 test('expires sessions on retrieval once the lifecycle window has elapsed', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
 
   const session = await createBookingSession(entity.inventoryId, {
     store,
@@ -421,11 +330,11 @@ test('expires sessions on retrieval once the lifecycle window has elapsed', asyn
       status: 'valid',
       oldPrice: {
         currency: 'USD',
-        amount: 796,
+        amount: 229,
       },
       newPrice: {
         currency: 'USD',
-        amount: 876,
+        amount: 241,
       },
     }),
   })
@@ -454,7 +363,7 @@ test('expires sessions on retrieval once the lifecycle window has elapsed', asyn
 
 test('supports explicit invalidation and hides invalid sessions from active reads', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entity = buildHotelEntity()
+  const entity = buildFlightEntity()
 
   const session = await createBookingSession(entity.inventoryId, {
     store,
@@ -468,11 +377,11 @@ test('supports explicit invalidation and hides invalid sessions from active read
       status: 'valid',
       oldPrice: {
         currency: 'USD',
-        amount: 796,
+        amount: 229,
       },
       newPrice: {
         currency: 'USD',
-        amount: 876,
+        amount: 241,
       },
     }),
   })
@@ -492,9 +401,12 @@ test('supports explicit invalidation and hides invalid sessions from active read
   assert.equal(inactiveRead?.status, 'invalid')
 })
 
-test('creates booking sessions for flight, hotel, and car inventory', async () => {
+test('creates separate booking sessions for several flights in one store', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entities = [buildFlightEntity(), buildHotelEntity(), buildCarEntity()]
+  const entities = [
+    buildFlightEntity(),
+    buildFlightEntity({ itineraryId: 322, flightNumber: '455' }),
+  ]
 
   for (const [index, entity] of entities.entries()) {
     const session = await createBookingSession(entity.inventoryId, {
@@ -523,21 +435,32 @@ test('creates booking sessions for flight, hotel, and car inventory', async () =
 
     assert.ok(session)
     assert.equal(session.vertical, entity.vertical)
+    assert.equal(session.inventoryId, entity.inventoryId)
     assert.equal(session.status, 'active')
   }
+
+  assert.notEqual(entities[0].inventoryId, entities[1].inventoryId)
+  assert.equal(
+    (await getBookingSession('session-flight-0', { store, now: CHECKED_AT }))?.inventoryId,
+    entities[0].inventoryId,
+  )
+  assert.equal(
+    (await getBookingSession('session-flight-1', { store, now: CHECKED_AT }))?.inventoryId,
+    entities[1].inventoryId,
+  )
 })
 
 test('creates a booking session from a trip item reference and preserves trip source details', async () => {
   const store = createInMemoryBookingSessionStore()
-  const entity = buildHotelEntity()
-  const tripItem = buildHotelTripItem()
+  const entity = buildFlightEntity()
+  const tripItem = buildFlightTripItem()
   let snapshotAmount: number | null = null
 
   const session = await createBookingSessionFromTripItem(tripItem, {
     store,
     sessionIdFactory: () => 'session-trip-item',
     resolveInventoryRecordFn: async (input) => {
-      assert.equal(input.providerInventoryId, tripItem.hotelId)
+      assert.equal(input.providerInventoryId, tripItem.flightItineraryId)
 
       return {
         entity,
@@ -553,67 +476,52 @@ test('creates a booking session from a trip item reference and preserves trip so
         oldPrice,
         newPrice: {
           currency: 'USD',
-          amount: 876,
+          amount: 241,
         },
       }
     },
   })
 
-  assert.equal(snapshotAmount, 796)
+  assert.equal(snapshotAmount, 229)
   assert.ok(session)
   assert.equal(session.source, 'trip_item')
   assert.equal(session.tripItemId, tripItem.id)
 })
 
-test('returns null when provider handoff metadata cannot be built', async () => {
-  const store = createInMemoryBookingSessionStore()
-  const carEntity = buildCarEntity()
-  const malformed = buildBookingSession({
-    entity: {
-      ...carEntity,
-      bookingContext: {
-        providerLocationId: null,
-        pickupDateTime: null,
-        dropoffDateTime: null,
-        vehicleClass: null,
-      },
-    },
+test('rejects sessions whose provider handoff metadata is incomplete', () => {
+  const session = buildBookingSession({
+    entity: buildFlightEntity(),
     price: {
       currency: 'USD',
-      amount: 268,
+      amount: 229,
     },
     createdAt: CHECKED_AT,
   })
 
-  assert.equal(malformed, null)
+  assert.ok(session)
+  assert.equal(validateBookingSession(session, { now: CHECKED_AT }), true)
 
-  const badSession = await createBookingSession(carEntity.inventoryId, {
-    store,
-    resolveInventoryRecordFn: async () => ({
-      entity: {
-        ...carEntity,
-        bookingContext: {
-          providerLocationId: null,
-          pickupDateTime: null,
-          dropoffDateTime: null,
-          vehicleClass: null,
+  assert.equal(
+    validateBookingSession(
+      {
+        ...session,
+        providerMetadata: {
+          ...session.providerMetadata,
+          carrier: null,
         },
       },
-      checkedAt: CHECKED_AT,
-      isAvailable: true,
-    }),
-    detectPriceDriftFn: async () => ({
-      status: 'valid',
-      oldPrice: {
-        currency: 'USD',
-        amount: 268,
+      { now: CHECKED_AT },
+    ),
+    false,
+  )
+  assert.equal(
+    validateBookingSession(
+      {
+        ...session,
+        providerMetadata: {},
       },
-      newPrice: {
-        currency: 'USD',
-        amount: 268,
-      },
-    }),
-  })
-
-  assert.equal(badSession, null)
+      { now: CHECKED_AT },
+    ),
+    false,
+  )
 })
