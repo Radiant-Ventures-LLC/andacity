@@ -1,6 +1,6 @@
 # ADR 0001: Duffel as the inventory supplier, starting with flights
 
-- **Status:** Accepted. Flights are live in the sandbox on dev (2026-11-14). Hotels and cars: option A, decided 2026-11-14.
+- **Status:** Accepted for flights, which are live in the sandbox on dev (2026-11-14). The hotels and cars decision (option A, 2026-11-14) is **superseded by [ADR 0003](0003-flights-only-mvp.md)**: the MVP is flights only.
 - **Date:** 2026-11-14
 
 ## Context
@@ -49,7 +49,9 @@ We call the REST API directly (`src/lib/providers/duffel/duffelHttpClient.ts`) r
 
 **Booking is not enabled.** The `duffel` provider has no booking descriptor in `getProviderConfig`, so checkout refuses to book Duffel flights until Phase 2 adds order creation (`POST /air/orders`), payment and the confirmation path.
 
-## Hotels and cars in the MVP (decided: A)
+## Hotels and cars in the MVP (decided: A; superseded by ADR 0003)
+
+> Superseded on 2026-12-01. Hotels and cars are out of the MVP and out of the codebase ([ADR 0003](0003-flights-only-mvp.md)). The section is kept as the record of what was tried and what the sandbox showed.
 
 Decision 0 planned affiliate hand-offs for hotels and cars in the MVP, with full booking from the beta. Duffel's Stays and Cars APIs change the trade-off:
 

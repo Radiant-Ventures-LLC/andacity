@@ -1,59 +1,48 @@
 # Andacity Roadmap to MVP
 
-_Last updated: 2026-11-14_
+_Last updated: 2026-12-01_
 
 ## Where we are
 
-**Product.** Andacity is a Qwik/QwikCity + Postgres (Drizzle) app that puts flights, hotels and car rentals together into one trip. The full loop exists end to end: discovery (explore, destinations), canonical search for all three verticals, entity pages, compare, trip assembly with persisted snapshots and revalidation, checkout, a booking-run engine, Stripe PaymentIntent adapters, confirmation and itinerary pages, anonymous itinerary ownership with claim tokens, saved travelers, and a Resend notification adapter.
+**Product.** Andacity is a Qwik/QwikCity + Postgres (Drizzle) app for booking flights. As of 2026-12-01 the MVP is **flights only** ([ADR 0003](adr/0003-flights-only-mvp.md)): hotels, car rentals and multi-vertical trip bundling are being removed from the product and the codebase. The flight loop exists end to end up to payment: search, flight pages, compare, a trip that holds flights with persisted snapshots and revalidation, checkout, a booking-run engine, Stripe PaymentIntent adapters, confirmation and itinerary pages, anonymous itinerary ownership with claim tokens, saved travelers, and a Resend notification adapter.
 
-**Inventory is synthetic.** Every "provider" adapter is a client over seeded Postgres tables. The 120-day seed holds about 40M flight rows. No real supplier is connected, so no booking reaches the outside world.
+**Inventory.** Flights come from the Duffel sandbox on dev. Search, pricing and trip revalidation run against it. Booking through Duffel is not wired into checkout yet (Phase 2), but the API path is proven: on 2026-12-01 a sandbox probe searched, booked, paid, retrieved and cancelled orders, including a held order and one with a paid seat and bag ([ADR 0003](adr/0003-flights-only-mvp.md#evidence-duffel-flights-can-carry-the-mvp)).
 
 **UI.** A 51-task redesign (CLAUDE-UI-001 through 051) is done. The latest work is the Baseline palette and the Ledger comparison surface.
 
-**Environments.** dev.andacity.com runs on an OCI VM behind Cloudflare Access as a private demo. The earlier AWS beta work (UI-045 to 050) stopped at external gates, and that infrastructure is now gone. andacity.com has no production deployment.
+**Environments.** dev.andacity.com runs on an OCI VM behind Cloudflare Access as a private demo. andacity.com has no production deployment.
 
-**Repo health.**
-- `main` is still at v0.6.0 (2026-03-17). `dev` is 101 commits ahead and `feat/baseline-ledger` is 107 ahead. Nothing from the redesign has been released.
-- `pnpm test` ran 280 tests: 277 passed and 3 failed. All three are search error-sanitization tests: a raw `"provider timeout"` message leaks where the safe message `"Search execution failed. Please try again."` is expected.
-- Known debt from v0.6.0: legacy live search routes still sit alongside the canonical parser/page helpers.
-- `AGENTS.md` points DB work at a dead RDS `DATABASE_URL`.
-- `docs/ui-redesign/` holds about 20 audit and launch-gate reports that describe infrastructure that no longer exists.
+**Repo health.** `main` is at v0.7.1. CI runs tests, lint, types and build on every PR. On 2026-12-01: 294 of 294 tests pass, the type check and production build are clean, and lint reports 0 errors.
 
 ## What MVP means
 
-> **A traveler who has never heard of Andacity can go to andacity.com, plan a trip that combines flights, hotels and cars, pay once (or hand off cleanly), get a real confirmation by email, and come back later to view or manage the trip. The site has to be safe to leave running with real money and real people on it.**
+> **A traveler who has never heard of Andacity can go to andacity.com, search for a flight, book and pay for it, get a real confirmation and e-ticket by email, and come back later to view or cancel the booking. The site has to be safe to leave running with real money and real people on it.**
 
 In practice, MVP has to include:
 
-1. **Real inventory in at least one vertical, with honest handling of the rest.** A product that sells seeded fake flights is a demo. This is the biggest gap.
-2. **A complete transaction path:** price revalidation, payment (Stripe live mode), booking with the supplier, idempotent retries, failure and refund handling, and a confirmation email.
-3. **Return access:** a magic-link account (or an emailed claim link) so a trip can be found again from another device.
-4. **Trust basics:** reviewed terms and privacy pages, a working support contact, a clear cancellation policy per item, and accessible checkout.
+1. **Real, bookable flight inventory.** Duffel Flights, in live mode.
+2. **A complete transaction path:** price revalidation, payment (Stripe live mode), booking with Duffel, idempotent retries, failure and refund handling, and a confirmation email.
+3. **Return access:** a magic-link account (or an emailed claim link) so a booking can be found again from another device.
+4. **Trust basics:** reviewed terms and privacy pages, a working support contact, clear change and refund rules per fare, and accessible checkout.
 5. **Production operations:** a production host for andacity.com, backups, error monitoring and alerting, abuse protection on search and checkout, and an end-to-end booking smoke test in CI.
 
-**Outside MVP:** loyalty and rewards, multi-currency and localization, packages and bundled pricing, native apps, AI trip planning, price alerts, group bookings, and a partner or affiliate dashboard.
+**Outside MVP:** hotels, car rentals, packages and any trip that combines verticals ([ADR 0003](adr/0003-flights-only-mvp.md)); loyalty and rewards; multi-currency and localization; native apps; AI trip planning; price alerts; group bookings; and a partner or affiliate dashboard.
 
-## Decision 0: what kind of MVP (decided 2026-11-13)
+## Decision 0: what kind of MVP
 
-**Decision: hybrid MVP, then full booking from the public beta onward.**
+**Decision (2026-12-01): flights only.** The MVP sells flights through Duffel and nothing else. See [ADR 0003](adr/0003-flights-only-mvp.md) for the reasoning and the sandbox evidence.
 
-- **MVP (hybrid):** real transactional booking for **flights** through an aggregator that handles ticketing (e.g. Duffel). Hotels and cars use real inventory through affiliate/handoff APIs. The trip itinerary still brings all three together.
-- **Public beta and later (full booking):** hotels and cars become transactional as well, so the whole trip is booked and paid on Andacity. See Phase 6.
+The rule: **build only for a supplier we can search and book against today.** A vertical is added after the flights MVP is live, and only once its supplier has been exercised end to end in test mode and live terms are in hand.
 
-Options considered:
-
-| Option | What it means | Outcome |
+| Date | Decision | Outcome |
 |---|---|---|
-| A. Transactional (merchant) | Every vertical is booked and paid on Andacity. | **Target for the public beta** (Phase 6) |
-| B. Hybrid | Flights are transactional; hotels and cars hand off. | **Chosen for MVP** |
-| C. Portfolio demo | Synthetic inventory, Stripe in test mode. | Rejected |
+| 2026-11-13 | Hybrid MVP: bookable flights, with hotels and cars as hand-offs; full booking for all three at the public beta. | Superseded. |
+| 2026-11-14 | Hotels and cars searchable through Duffel in the MVP, bookable at the beta ([ADR 0001](adr/0001-duffel-flight-inventory.md), option A). | Superseded. Duffel Stays isn't enabled on our account, and Duffel Cars has no real test inventory. |
+| 2026-12-01 | **Flights only.** Hotels, cars and bundling are deleted, not hidden. | **Current.** |
 
-**What this means for the design:** the hybrid MVP must not paint us into a corner.
-- A hotel or car handoff adapter is a temporary implementation of the same provider and booking adapter contracts. It must not be a separate code path.
-- Checkout, booking runs and payments must assume a trip can hold several transactional items from several suppliers. Do not hard-code "only flights charge."
-- Seller-of-travel registration, merchant-of-record terms and servicing obligations go on the critical path for Phase 6. Start the legal and registration work during the MVP phases, because it takes weeks.
-
-The provider-adapter and booking-adapter interfaces were built for this kind of swap. A new supplier should plug in as another adapter beside the seeded one.
+**What this means for the design:**
+- Checkout, booking runs and payments still assume a trip can hold more than one bookable item, because a trip can hold several flight orders (for example two one-way tickets on different airlines). Nothing is built for a second vertical.
+- The provider-adapter and booking-adapter contracts stay. They are how Duffel plugs in today, and how a second supplier or vertical would plug in later.
 
 ## Phases
 
@@ -78,34 +67,50 @@ Goal: one trunk, green CI, an honest baseline.
 
 **Exit:** `main` = v0.7.0, CI green, dev.andacity.com deployed from `main`. ✅ Met 2026-11-14: 0.7.1 is deployed from `main`, and live search and the search API were smoke-tested.
 
-### Phase 1: Real inventory (≈3–5 weeks)
+### Phase 1: Real flight inventory, and nothing else (≈3–5 weeks)
 
-- [x] Choose a supplier: **Duffel** for flights, with Stays and Cars available on the same API ([ADR 0001](adr/0001-duffel-flight-inventory.md)).
-- [x] Duffel test account and token, configured on dev (`/opt/andacity/dev.env`). dev.andacity.com now serves Duffel sandbox flights.
+Flights:
+
+- [x] Choose a supplier: **Duffel** ([ADR 0001](adr/0001-duffel-flight-inventory.md)).
+- [x] Duffel test account and token, configured on dev (`/opt/andacity/dev.env`). dev.andacity.com serves Duffel sandbox flights.
 - [x] Build the Duffel flight adapter (search, resolve, price) on the existing adapter contract, with fixture tests, and verify it against the sandbox (one-way, connections, round trips).
 - [x] Persist supplier-sourced trip items (migration 0017) and revalidate them through the provider.
 - [x] Map supplier offers into the canonical inventory ID scheme (segment-derived flight key), with a 5-minute offer-request cache.
-- [ ] Hotels: Duffel Stays adapter (search, resolve, price), with booking disabled until Phase 6 ([ADR 0001](adr/0001-duffel-flight-inventory.md), option A). **Blocked:** Stays isn't enabled on the Duffel account (403); needs a request to Duffel sales.
-- [ ] Cars: Duffel Cars adapter (search, resolve, price), with booking disabled until Phase 6. Test mode only has the fictional "Duffel Test Drive" supplier, so the adapter is verified there and dev keeps seeded cars until live access ([ADR 0001](adr/0001-duffel-flight-inventory.md#sandbox-findings-2026-11-14)).
-- [x] Env setting to pick the flight source (`ANDACITY_FLIGHT_PROVIDER=seed|duffel`); the seed stays the default. Hotels and cars follow once decided.
-- [x] Retire synthetic inventory per vertical as suppliers replace it; production refuses seeded inventory ([ADR 0002](adr/0002-retire-synthetic-inventory.md)). Seeded flights deleted on dev 2026-11-14.
-- [ ] Retire seeded hotels, then cars, on dev once their Duffel adapters are verified (ADR 0002 procedure).
-- [ ] Rebuild trip bundling suggestions on the active provider; flight suggestions read the retired seed tables.
-- [ ] Label hotel and car items as "booking opens at beta" in the UI, and keep checkout from offering them.
-- [ ] Hide or explain "Continue to checkout" for trips whose items can't be booked yet (Duffel flight booking arrives in Phase 2).
+- [x] Env setting to pick the flight source (`ANDACITY_FLIGHT_PROVIDER=seed|duffel`); the seed stays the default for tests and offline work.
+- [x] Retire seeded flights on dev; production refuses seeded inventory ([ADR 0002](adr/0002-retire-synthetic-inventory.md)).
+- [x] Prove the Duffel booking path in the sandbox before building on it: instant order, hold then pay, paid seat and bag, retrieve, cancel with refund (2026-12-01, [ADR 0003](adr/0003-flights-only-mvp.md)).
+
+Reduce to flights only ([ADR 0003](adr/0003-flights-only-mvp.md)):
+
+- [ ] Remove hotel and car pages, navigation, home search tabs, sitemaps and social images.
+- [ ] Remove hotel and car search, provider adapters and inventory resolvers.
+- [ ] Remove trip bundling suggestions. They were the only multi-vertical feature, and their flight suggestions read the retired seed tables.
+- [ ] Narrow trips, checkout, booking, confirmation and itinerary to flight items.
+- [ ] Drop the hotel and car tables, columns and enum values (migration 0018).
+- [ ] Remove the hotel and car seed generators, validation scripts and package scripts.
+- [ ] Deploy the reduced app to dev and apply migration 0018 there.
+
+Still open for flights:
+
+- [ ] Hide or explain "Continue to checkout" for trips whose flights can't be booked yet (Duffel booking arrives in Phase 2).
 - [ ] Show local time zones on trip item times (trip cards print bare times).
 - [ ] Investigate `redeploy.sh --migrate` once leaving the app on a stale image (seen 2026-11-14).
 
-**Exit:** a search on dev returns real sandbox offers, and adding one to a trip and revalidating it works. ✅ Met for flights on 2026-11-14 (a sandbox price drop was correctly flagged as drift).
+**Exit:** a search on dev returns real sandbox offers, adding one to a trip and revalidating it works (✅ met 2026-11-14), and the app serves nothing but flights.
 
 ### Phase 2: Transaction completeness (≈3–4 weeks)
 
-- [ ] End-to-end checkout in Stripe test mode: PaymentIntent → supplier booking → capture, or cancel the PaymentIntent if the booking fails.
+- [ ] Duffel booking adapter: create the order (`POST /air/orders`), retrieve it, and cancel it (quote, then confirm).
+- [ ] Checkout runs its own fresh offer request and re-reads the offer before charging. Duffel books one offer per offer request, and offers expire about 30 minutes after the search.
+- [ ] Decide between pay-now and hold-then-pay orders. Hold lets us confirm the seat before capturing the card; not every airline offers it.
+- [ ] End-to-end checkout in Stripe test mode: PaymentIntent → Duffel order → capture, or cancel the PaymentIntent if the order fails.
 - [ ] Stripe webhooks (signed) and an idempotency key on every booking execution.
-- [ ] Handle partial failure in multi-item trips: what gets charged, refunded, or flagged for manual review.
-- [ ] Cancellation and refund flow for at least the transactional vertical.
-- [ ] Confirmation and itinerary emails through Resend, plus failure and alert emails to ops.
-- [ ] Collect the traveler details each supplier needs (passport and DOB fields for flights, as required).
+- [ ] Duffel webhooks (signed) for order changes the airline makes after booking.
+- [ ] Handle partial failure in trips with more than one flight order: what gets charged, refunded, or flagged for manual review.
+- [ ] Cancellation and refund flow, showing each fare's change and refund rules before purchase.
+- [ ] Confirmation and itinerary emails through Resend, with the booking reference and e-ticket numbers, plus failure and alert emails to ops.
+- [ ] Collect the traveler details Duffel needs (title, name, date of birth, gender, email, phone; passport when the offer requires one).
+- [ ] Expose fare brands (basic, main, flex) instead of collapsing to the cheapest per itinerary.
 
 **Exit:** a scripted E2E test books a sandbox flight and gets a confirmation email, and a forced supplier failure triggers an automatic refund.
 
@@ -113,42 +118,43 @@ Goal: one trunk, green CI, an honest baseline.
 
 - [ ] Magic-link sign-in. Claim anonymous itineraries into an account (the ownership domain already supports claim tokens).
 - [ ] Make "My Trips" account-backed, with cross-device access.
-- [ ] Legal review of terms and privacy. Show cancellation and refund policy per item at checkout.
+- [ ] Legal review of terms and privacy. Confirm whether selling flights needs seller-of-travel registration in the states we sell to. The earlier plan tied registration to prepaid hotels and cars at the beta; flights are now the product that takes payment, so this needs an answer before live mode.
 - [ ] Support contact (a shared inbox is fine) and a booking lookup by reference plus email.
 - [ ] Accessibility pass on search, checkout and confirmation (WCAG 2.1 AA).
 
 ### Phase 4: Production readiness (≈2 weeks)
 
+- [ ] **Activate the Duffel account for live mode** and fund the balance that live orders are paid from. This is an account step in the Duffel dashboard, and it is the one gate the sandbox can't prove. Start it early.
 - [ ] Replace the AWS-era root `Dockerfile` (yarn, no lockfile) with a pnpm production image based on `deploy/dev/Dockerfile`.
 - [ ] Production environment for andacity.com: a managed or backed-up Postgres with point-in-time recovery, secrets management, and deploys from `main`.
 - [ ] A small production data footprint: reference data only (countries, regions, cities, airports), no synthetic inventory ([ADR 0002](adr/0002-retire-synthetic-inventory.md)).
 - [ ] Make reseeding safe for user data: `--reset` uses `TRUNCATE … CASCADE`, which wipes `trip_items` and everything under it.
 - [ ] Error monitoring and alerting (the UI-033 integration exists; point it at production), plus uptime checks.
-- [ ] Rate limiting, plus Turnstile on search bursts and checkout.
+- [ ] Rate limiting, plus Turnstile on search bursts and checkout. Watch Duffel's search-to-book ratio (searches beyond 1500:1 are billed).
 - [ ] Performance budget (Core Web Vitals) on home, search results and checkout.
-- [ ] Runbook covering deploy, rollback, reseed/restore, and supplier outage.
+- [ ] Runbook covering deploy, rollback, restore, and a Duffel outage.
 
-### Phase 5: MVP pilot and launch (hybrid)
+### Phase 5: MVP pilot and launch
 
 - [ ] Private pilot with 10–30 invited users on live mode, with low booking limits.
-- [ ] Funnel analytics: search → add to trip → checkout → booked / handed off (the telemetry taxonomy is in `docs/booking-telemetry-taxonomy.md`).
+- [ ] Funnel analytics: search → add to trip → checkout → booked (the telemetry taxonomy is in `docs/booking-telemetry-taxonomy.md`).
+- [ ] Chargeback and fraud handling (Stripe Radar rules and a dispute playbook).
+- [ ] Servicing: cancellations, airline schedule changes, and an ops view of bookings that need manual review.
 - [ ] Fix pilot findings and tag **v0.10.0 (MVP)**.
 
-### Phase 6: Full booking → public beta
+### After the MVP: more verticals
 
-The beta product, and every release after it, has full booking: every item in a trip is booked and paid on Andacity.
+Not scheduled. A vertical is considered only when the flights MVP is live and the entry test in [ADR 0003](adr/0003-flights-only-mvp.md#decision) is met for it: its supplier exercised end to end in test mode (search, price, book, cancel), with written terms for live access.
 
-- [ ] Seller-of-travel registration (CA, FL, WA, HI as applicable) and merchant-of-record terms with each supplier. Start this during Phases 1–3.
-- [ ] Transactional hotel adapter: book, retrieve and cancel, with rate-plan cancellation policies.
-- [ ] Transactional car adapter: book, retrieve and cancel, with driver details.
-- [ ] One payment for multi-supplier trips: authorize the total, capture each item as it confirms, and refund automatically when an item fails.
-- [ ] Servicing: cancellations and changes for each vertical, supplier schedule-change handling, and an ops view of bookings that need manual review.
-- [ ] Chargeback and fraud handling (Stripe Radar rules and a dispute playbook).
-- [ ] Remove the handoff adapters from the beta product. Keep them only as a fallback if a supplier has an outage.
-- [ ] Open the public beta and tag **v1.0.0-beta**.
+Known state on 2026-12-01:
+
+- **Hotels (Duffel Stays):** not enabled on our account (403). Needs a request to Duffel sales.
+- **Cars (Duffel Cars):** enabled, but test mode has only a fictional supplier. Live access terms unknown.
+
+What a second vertical brings with it, to be planned then: its supplier adapter and schema, merchant-of-record terms, servicing, and one payment across several suppliers.
 
 ## How we work
 
 - Keep the `CLAUDE-UI-NNN` cadence (one task, one commit), but start new numbering for product work: `MVP-NNN`, grouped by phase.
 - Every task ends with working code and tests. Write fewer audit and report docs: one short note per phase exit instead of one per task.
-- Release from `main` at the end of each phase: v0.7 after Phase 0, v0.8 after inventory, v0.9 after transactions, v0.10 at the MVP (hybrid), and v1.0.0-beta at the public beta (full booking).
+- Release from `main` at the end of each phase: v0.7 after Phase 0, v0.8 after inventory, v0.9 after transactions, and v0.10 at the MVP.
