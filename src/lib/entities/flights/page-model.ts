@@ -264,7 +264,9 @@ const buildCityRouteLabel = (
     .filter((value): value is string => Boolean(toText(value)))
     .join(", ");
 
-  return [cityLabel || location?.displayName || normalizedCode, normalizedCode]
+  const placeLabel = cityLabel || location?.displayName || null;
+  // An airport missing from the lookup has no place name: show its code once.
+  return [placeLabel, normalizedCode]
     .filter((value): value is string => Boolean(toText(value)))
     .join(" · ");
 };
