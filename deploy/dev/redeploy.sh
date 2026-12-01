@@ -41,10 +41,12 @@ if [[ $MIGRATE == 1 ]]; then
   # Migrations assume the schema already exists.
   dc exec -T postgres psql -qU andacity -d andacity -c 'CREATE SCHEMA IF NOT EXISTS andacity_app'
   echo "→ migrating"
-  dc run --rm tools pnpm db:migrate
+  # -T and </dev/null: this script arrives on stdin, and `compose run` would
+  # otherwise read the rest of it, silently skipping the app rebuild below.
+  dc run --rm -T tools pnpm db:migrate </dev/null
   if [[ $SEED == 1 ]]; then
     echo "→ reseeding (120-day horizon)"
-    dc run --rm tools pnpm db:seed:120
+    dc run --rm -T tools pnpm db:seed:120 </dev/null
     dc exec -T postgres psql -qU andacity -d andacity -c ANALYZE
   fi
 fi
